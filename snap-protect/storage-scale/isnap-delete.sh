@@ -4,7 +4,7 @@
 #
 # (C) Copyright International Business Machines Corp. 2026
 #                                                                              
-# Name: isnap-del.sh
+# Name: isnap-delete.sh
 # Desc: Delete snapshot from file systems and filesets via the CLI or REST API
 # this script runs on any node in the cluster and requires sudo when not using the REST API
 #
@@ -24,10 +24,10 @@
 # - API server (optional) if REST API is used instead of command line
 # - requires jq to be installed 
 # - if custom events are installed (custom.json), sending events can be enabled by running this command:
-#   sed -i 's/\# $sudoCmd \$gpfsPath\/mmsysmonc/$sudoCmd \$gpfsPath\/mmsysmonc/g' isnap-del.sh
+#   sed -i 's/\# $sudoCmd \$gpfsPath\/mmsysmonc/$sudoCmd \$gpfsPath\/mmsysmonc/g' isnap-delete.sh
 #
 # Usage:
-# isnap-del.sh -s snapshot-name | -g snapshot-age [-i instance-name -p]
+# isnap-delete.sh -s snapshot-name | -g snapshot-age [-i instance-name -p]
 #  -s snapshot-name: Name of the snapshot to be deleted from all file systems. Required if -g is not specified.
 #  -g snapshot-age:  Age of snapshots in days to be deleted from all file systems. Required if -s is not specified.
 #  -i instance-name: Instance user name, default is the user running this script (optional)
@@ -44,6 +44,8 @@
 # 02/26/26 fix issue #47: adjust checking cycles for snapshot deletion (parameter maxLoop and sleepTime) - version 1.9
 # 04/28/26 adopt global functions isnapfunctions.sh with new configuration file format - version 2.0
 # 06/05/26 move variables gpfsPath, os, maxLoops and sleepTime to insapfunctions.sh 
+# 12/01/26 renamed isnap-del.sh to isnap-delete.sh
+# 12/02/26 call global function query_apijobid when creating snapshot - version 2.1
 
 
 #---------------------------------------
@@ -56,7 +58,7 @@ funcFile="isnapfunctions.sh"
 snapName=""
 
 # version
-ver=2.0
+ver=2.1
 
 #------------------------------------------------------------------
 # Print usage
@@ -68,7 +70,7 @@ function usage()
      fi
 
      echo "Usage:"
-     echo "isnap-del.sh -s snapshot-name | -g snapshot-age [-i instance-name -p]"
+     echo "isnap-delete.sh -s snapshot-name | -g snapshot-age [-i instance-name -p]"
      echo " -s snapshot-name: Name of the snapshot to be deleted from all file systems. Required if -g is not specified."
      echo " -g snapshot-age:  Age of snapshots in days to be deleted from all file systems. Required if -s is not specified."
      echo " -i instance-name: Instance user name, default is the user running this script (optional)"
@@ -142,41 +144,17 @@ function del_apisnapshot()
     jobId=$(curl -k -X DELETE --header 'Content-Type: application/json' --header 'Accept: application/json' --header "Authorization: Basic $apiCredential"  "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots/$sn" 2>>/dev/null  | jq ".jobs[] | .jobId" 2>>/dev/null)
   fi
   
-  # if jobId is empty, the curl call above failed
+# if jobId is empty, the curl call above failed
   if [[ ! -z $jobId && ! $jobId == "null" ]]; then
     # Check the jobId to finish
-    loops=0
-    jState="RUNNING"
-    while [[ $jState = "RUNNING" && ! $loops = $maxLoops ]];
-    do
-      echo "  INFO: checking job $jobId for completion ($loops)."
-      sleep $sleepTime
-
-	    jState=$(curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId" 2>>/dev/null | jq ".jobs[] | .status" 2>>/dev/null | sed 's/"//g')
-	 
-	    echo "  DEBUG: job $jobId status: $jState, loop: $loops"
-	    # if jState is empty, then perform the jobID query without parsing
-	    if [[ -z $jState ]]; then
-	      echo "  INFO: Job status is empty, performing jobID query in unfiltered format:"
-        echo "  DEBUG: curl -k -X GET --header 'Accept: application/json' --header \"Authorization: Basic XXX\" \"https://$apiServer/scalemgmt/v2/jobs/$jobId\""
-        sleep $sleepTime
-
-		    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId"
-	    fi
-
-	    (( loops = loops + 1 ))
-    done
+    query_apijobid
+    frc=$?
   else
-    echo "  ERROR: no REST API job was created, snapshot delete failed."
-    jState="FAILED"
+    echo "  DEBUG: no REST API job was created, snapshot create failed."
+    frc=1
   fi
-  
-  if [[ $jState = "COMPLETED" ]]; then
-    return 0
-  else
-    echo "ERROR: job $jobId did not complete, status=$jState"
-    return 1
-  fi
+
+  return $frc  
   
 }
 
