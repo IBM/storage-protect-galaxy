@@ -38,6 +38,7 @@
 # 03/31/26 improved output formatting for error message - version 2.1
 # 04/28/26 adopt global functions isnapfunctions.sh with new configuration file format - version 2.2
 # 06/05/26 move variables gpfsPath, os, maxLoops and sleepTime to insapfunctions.sh
+# 12/02/26 call global function query_apijobid when creating snapshot - version 2.3
 
 #---------------------------------------
 # Global parameters
@@ -55,7 +56,7 @@ suspendWait=50
 tmpFile="$HOME/$instUser-crsnap.json"
 
 # version of the program
-ver=2.2
+ver=2.3
 
 
 
@@ -122,11 +123,12 @@ calc_expDate()
 # -----------------------------------------------------------------
 function create_apisnapshot()
 {
+  frc=0
+  jobId=""
+
   echo -e "\nINFO: Creating snapshot $snapPrefix-$snapPostfix for fileset $fsetName in file system $fsName retained for $snapRet days"
   # $fsName $snapPrefix-$snapPostfix -j $fsetName $expClause
-  
-  jobId=""
-  
+    
   # build the json construct
   if [[ -z $expClause ]]; then
     echo -e "{ \n   \"snapshotName\": \"$snapPrefix-$snapPostfix\" \n}" > $tmpFile
@@ -150,36 +152,14 @@ function create_apisnapshot()
   # if jobId is empty, the curl call above failed
   if [[ ! -z $jobId && ! $jobId == "null" ]]; then
     # Check the jobId to finish
-    loops=0
-    jState="RUNNING"
-    while [[ $jState = "RUNNING" && ! $loops = $maxLoops ]];
-    do
-      echo "  INFO: checking job $jobId for completion (Loop: $loops)."
-      sleep $sleepTime
-
-	    jState=$(curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId" 2>>/dev/null | jq ".jobs[] | .status" 2>>/dev/null | sed 's/"//g')
-      	 
-	    echo "  DEBUG: job $jobId status: $jState"
-	    # if jState is empty, then perform the jobID query without parsing
-	    if [[ -z $jState ]]; then
-	      echo "  INFO: Job status is empty, performing jobID query in unfiltered format:"
-        echo "  DEBUG: command: curl -k -X GET --header 'Accept: application/json' --header \"Authorization: Basic XXX\" \"https://$apiServer/scalemgmt/v2/jobs/$jobId\""
-        sleep $sleepTime
-		    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId"
-	    fi
-	 
-	    (( loops = loops + 1 ))
-    done
+    query_apijobid
+    frc=$?
   else
     echo "  DEBUG: no REST API job was created, snapshot create failed."
-    jState="FAILED"
+    frc=1
   fi
-  
-  if [[ $jState = "COMPLETED" ]]; then
-    return 0
-  else
-    return 1
-  fi
+
+  return $frc  
 }
 
 #---------------------------------------

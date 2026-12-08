@@ -2,7 +2,19 @@
 
 -------------------------
 
-## Important information for customers upgrading the scripts
+## Important information when upgrading the scripts
+
+If the `isnap` scripts are deployed in a earlier version, then consider the following changes in the new version.
+
+The following changes were published in December 2026 and require actions when upgrading the `isnap` scripts. 
+
+| Change | Required action | Reason & benefit |
+|--------|-----------------|------------------|
+| Changed the format of the configuration parameter `dirsToSnap` in configuration file `isnapconfig.json` | Adopt the new format of the configuration parameter `dirsToSnap`. See section [Adjust configuration file](#adjust-configuration-file) | Comply with JSON format standards, make the configuration file easier to read and understand |
+| Added new script `isnap-verify.sh` that checks the configuration and environment | Run this script after deploying `isnap` and before managing snapshots. | Comprehensive check of the environment prior to using `isnap` |
+| Renamed script `isnap-delete.sh` to `isnap-delete.sh` | Adopt the new script name `isnap-delete.sh` in schedules and other forms of automation. Delete the old script `isnap-del.sh` | Provide consistent script naming |
+| Renamed file `isnapconfig.json` to `isnapconfig.template.json` in the repository | For new deployments copy the template file `isnapconfig.template.json` to `isnapconfig.json` and adjust the configuration (see section [Adjust configuration file](#adjust-configuration-file)) | Prevent overwritting the configuration file when cloning the repo. Provide awareness for adjusting the configuration file `isnapconfig.json` upon new deployments. |
+
 
 The following changes were published in May and June 2026 and require actions when upgrading the `isnap` scripts. 
 
@@ -11,9 +23,9 @@ The following changes were published in May and June 2026 and require actions wh
 | Added `$sudoCmd` for `/usr/bin/du` command in `isnap-fscap.sh` | add `/usr/bin/du` to the sudoer-file for the SP instance user | Allow running `isnap-fscap.sh` as instance user |
 | The configuration file `snapconfig.json` was renamed to `isnapconfig.json` | rename `snapconfig.json` to `isnapconfig.json` | Consistent file naming |
 | The configuration parameter `apiCredentials` was renamed to `apiCredential` | rename `apiCredentials` to `apiCredential` in configuration file `isnapconfig.json` | Consistent parameter naming |
-| The configuration parameter `apiCredential` can be ommitted from the configuration file `isnapconfig.json` and provided as environment variable. This also works with the `isnap-wrapper.sh` script | to provide `apiCredential` as environment variable use: `apiCredential=<base64-encoded user:password> isnap-script [parameters]` | Improved security allowing to eliminate static credentials in config files |
+| The configuration parameter `apiCredential` can be ommitted from the configuration file `isnapconfig.json` and provided as environment variable instead. This also works with the `isnap-wrapper.sh` script | to provide `apiCredential` as environment variable use: `apiCredential=<base64-encoded user:password> isnap-script [parameters]` | Improved security allowing to eliminate static credentials in config files |
 | The configuration file `isnapconfig.json` is parsed using `jq` | ensure the tool `jq` is installed in `/usr/bin/jq` and test the syntax of the configuration file using: `jq . isnapconfig.json` | Consistent format of configuration file | 
-| New global functions and parameter file `isnapfunctions.sh` | install `isnapfunctions.sh` in the same directory of the `isnap` scripts with the same permissions| Consolidate code for parsing configuration file in one script instead of parsing configuration files in each `isnap` script. This makes implementation of changes to configuration file easier | 
+| New global functions and parameter file `isnapfunctions.sh` | install `isnapfunctions.sh` in the same directory of the `isnap` scripts with the same permissions| Consolidate code for parsing configuration file in one script instead of parsing configuration file in each `isnap` script. This makes implementation of changes to configuration file easier | 
 
 
 To install the new versions of `isnap` scripts follow the guidance in section [Installation and configuration](#Installation-and-configuration).
@@ -78,16 +90,15 @@ Find below a guidance for planning, installation and configuration as well as a 
 
 Find below some requirements and limitations for the usage of these scripts with IBM Storage Scale. 
 
-- Supported matrix: 
+Tested software versions: 
 
-	| Operating System | OS version | Storage Scale version |
-	|------------------|------------|-----------------------|
-	| Red Hat Enterprise Linux (RHEL) | 8 and 9 | 5.2.1 and above |
-	| AIX | 7 TL 3 | 5.2.3.1 and above |
+| Operating System | OS version | Storage Scale version | Storage Protect version |
+|------------------|------------|-----------------------|-------------------------|
+| Red Hat Enterprise Linux (RHEL) | 8 and 9 | 5.2.1 and above | 8.1.25 and above, 8.2.1 |
+| AIX | 7 TL 3 | 5.2.3.1 and above | 8.1.25 and above, 8.2.1 |
 
-	**Note:**, the scripts were also tested with Storage Scale version 5.1.9 on RHEL. However, there is a issue when restoring independent filesets that contain nested dependent filesets. For this reason, the recommended Storage Scale version for RHEL is 5.2.1 where this issue was fixed. 
+**Note:**, the scripts were also tested with Storage Scale version 5.1.9 on RHEL. However, there is a issue when restoring independent filesets that contain nested dependent filesets. For this reason, the recommended Storage Scale version for RHEL is 5.2.1 where this issue was fixed. 
 
-- Storage Protect version 8.1.25 and above are supported
 
 - Storage Scale ESS and Storage Scale software defined deployments are supported
 
@@ -250,7 +261,7 @@ If the file system and fileset configuration does not provide independent filese
 **Note:** performing this procedure requires more storage capacity, especially for storage pool file directories. Consider to move the files from the original directory to the independent filesets. 
 
 
-The file system and fileset configuration is required when configuring the `isnap-scripts` (see section [Adjust configuration files](#Adjust-configuration-files)).
+The file system and fileset configuration is required when configuring the `isnap-scripts` (see section [Adjust configuration file](#Adjust-configuration-file)).
 
 
 ### Storage Protect instance and network
@@ -268,7 +279,7 @@ When using the REST API, then the Storage Protect instance must be able to conne
 
 The `isnap-scripts` can be configured to use the Storage Scale REST API to manage immutable snapshots. When using the REST API it does not matter if the Storage Protect instance run in the storage cluster or in a remote cluster. 
 
-When using the REST API, then a REST API user with the role `snapAdmin` must be created. Collect the following information for the REST API of the storage cluster. This information is required, when configuring the `isnap-scripts` (see section [Adjust configuration files](#Adjust-configuration-files))
+When using the REST API, then a REST API user with the role `snapAdmin` must be created. Collect the following information for the REST API of the storage cluster. This information is required, when configuring the `isnap-scripts` (see section [Adjust configuration file](#Adjust-configuration-file))
 
 - IP address or IP alias of the REST API server
 - IP port of the REST API server
@@ -295,7 +306,7 @@ When **not using the REST API** to manage immutable snapshots, the Storage Prote
 - send event notifications (optional, also required with REST API)
 
 
-The default command to manage privileges is `/usr/bin/sudo`. If a different command for privilege elevation is used, then the configuration parameter `sudoCommand` can be set to this different command in the configuration file `isnapconfig.json` (see [Adjust configuration files](#Adjust-configuration-files)). The required commands must be executable without password. 
+The default command to manage privileges is `/usr/bin/sudo`. If a different command for privilege elevation is used, then the configuration parameter `sudoCommand` can be set to this different command in the configuration file `isnapconfig.json` (see [Adjust configuration file](#Adjust-configuration-file)). The required commands must be executable without password. 
 
 
 The following example shows the sudo-configuration granting the instance user `tsminst1` elevated privileges listed above:
@@ -309,7 +320,7 @@ If there are multiple Storage Protect instance, then the required privileges can
 
 ``` 
 ### Allow all users in group tsmsrvrs to run snapshot commands and mmsysmonc without password
-%tsmsrvrs ALL=(ALL)       NOPASSWD: /usr/lpp/mmfs/bin/mmcrsnapshot,/usr/lpp/mmfs/bin/mmlssnapshot,/usr/lpp/mmfs/bin/mmdelsnapshot,/usr/lpp/mmfs/bin/mmrestorefs,/usr/lpp/mmfs/bin/mmsysmonc,/usr/lpp/mmfs/bin/mmlsfileset,/usr/bin/df
+%tsmsrvrs ALL=(ALL)       NOPASSWD: /usr/lpp/mmfs/bin/mmcrsnapshot,/usr/lpp/mmfs/bin/mmlssnapshot,/usr/lpp/mmfs/bin/mmdelsnapshot,/usr/lpp/mmfs/bin/mmrestorefs,/usr/lpp/mmfs/bin/mmsysmonc,/usr/lpp/mmfs/bin/mmlsfileset,/usr/bin/du
 ``` 
 
 
@@ -336,7 +347,7 @@ Here is an example of the sudo-configuration granting these two privileges to th
 
 **Note:** To use IBM Storage Scale event notification (see [Event notification](#Event-notification)), the command `/usr/lpp/mmfs/bin/mmsysmonc` must also be allowed for the instance user.  
 
-**Note:** If a different command than `/usr/bin/sudo` is used for privilege elevation, then the configuration parameter `sudoCommand` can be set to this different command that is used in the configuration file `isnapconfig.json` (see [Adjust configuration files](#Adjust-configuration-files)).
+**Note:** If a different command than `/usr/bin/sudo` is used for privilege elevation, then the configuration parameter `sudoCommand` can be set to this different command that is used in the configuration file `isnapconfig.json` (see [Adjust configuration file](#Adjust-configuration-file)).
 
 
 
@@ -363,15 +374,16 @@ After cloning the repo, the `isnap-scripts` reside in `/tmp/storage-protect-gala
 |----------|-------------|------------------|
 | isnap-create.sh  | Creates consistent immutable snapshots on Storage Scale fileset used by the Storage Protect instance | [Create safeguarded copy](#Create-safeguarded-copy) |
 | isnap-delete.sh  | Deletes expired consistent immutable snapshots for Storage Protect instance. | [Delete safeguarded copy](#Delete-safeguarded-copy) |
-| isnap-fscap.sh   | Prints file system and snapshot capacity allocation | [Filesystem statistics](#Filesystem-statistics) |
+| isnap-fscap.sh   | Prints file system and snapshot capacity allocation. Uses the `du` command to determine file system and snapshot capacities. Must be executed on a cluster node that has the file systems mounted. | [Filesystem statistics](#Filesystem-statistics) |
 | isnap-list.sh    | Lists all consistent immutable snapshots for the Storage Protect instance | [List safeguarded copy](#List-safeguarded-copy) |
 | isnap-restore.sh | Restores consistent immutable snapshots for the Storage Protect instance | [Restore safeguarded copy](#Restore-safeguarded-copy) |
+| isnap-verify.sh | Verifies the environment and configuration. Run this script prior to managing snapshots | [Configuration verification](#configuration-verification) |
 | isnap-wrapper.sh | Wraps the other `isnap-scripts`, can be used with schedulers | [Wrapper script](#Wrapper-script) |
 | isnapfunctions.sh| Provides common functions and parameters for all `isnap-scripts` |
-| isnapconfig.json | Configuration file describing the Storage Protect instance configuration and REST API connection | [Adjust configuration files](#Adjust-configuration-files) |
+| isnapconfig.template.json | Configuration file template describing the Storage Protect instance configuration and REST API connection. This file must be copied to `isnapconfig.json` and configuration parameter must be adjusted | [Adjust configuration file](#Adjust-configuration-file) |
 
 
-The script files (`*.sh`) are further described in sectio [Workflows and scripts](#Workflows-and-scripts). The configuration file (`isnapconfig.json`) is described in the next section [Adjust configuration files](#Adjust-configuration-files).
+The script files (`*.sh`) are further described in sectio [Scripts and Scheduling](#scripts-and-scheduling). The configuration file (`isnapconfig.json`) is described in the next section [Adjust configuration file](#Adjust-configuration-file).
 
 
 ### Copy files to common directory
@@ -380,14 +392,21 @@ Copy the `isnap-scripts` to a directory with read and execute permissions for th
 
 ```
 # cd /tmp/storage-protect-galaxy/snap-protect/storage-scale/
-# cp * /usr/local/bin/
+# cp *.sh /usr/local/bin/
 # cd /usr/local/bin
 # chmod +x isnap-*.sh
 # chown instUser:instUserGroup isnap*.sh
-# chown instUser:instUserGroup isnapconfig.json
 # chown root:root isnap-wrapper.sh
 ```
 
+Copy the template of the configuration file to `isnapconfig.json`:
+
+```
+# cd /tmp/storage-protect-galaxy/snap-protect/storage-scale/
+# cp isnapconfig.template.json /usr/local/bin/isnapconfig.json
+# cd /usr/local/bin
+# chown instUser:instUserGroup isnapconfig.json
+```
 
 Replace  `instUser` and `instUserGroup` with the user and group name of the instance users. Find below an example of the permission and ownership for the `isnap-scripts` whereby the instance user name is `tsminst1` and the instance user group is `tsmsrvrs`:
 
@@ -399,6 +418,7 @@ Replace  `instUser` and `instUserGroup` with the user and group name of the inst
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  isnap-fscap.sh
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  isnap-list.sh
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  isnap-restore.sh
+-rwxr-xr-x. 1 tsminst1 tsmsrvrs  isnap-verify.sh
 -rwxr-xr-x. 1 root     root      isnap-wrapper.sh
 ```
 
@@ -413,16 +433,18 @@ Add the script path (e.g. `/usr/local/bin`) to the `$PATH` variable of the insta
 
 
 
-### Adjust configuration files
+### Adjust configuration file
 
-The configuration of each Storage Protect instance is described in the configuration file `isnapconfig.json`. For each Storage Protect instance a set of configuration parameters is required. Find below the configuration parameters for each instance. The column `Required` indicates if this parameter is required (`yes`) or not. Optional configuration parameters have default values that can be overwritten in the configuration file.
+The configuration of each Storage Protect instance is described in the configuration file [isnapconfig.json](isnapconfig.template.json). For each Storage Protect instance a set of configuration parameters is required. Find below the configuration parameters for each instance. The column `Required` indicates if this parameter is required (`yes`) or not. Optional configuration parameters have default values that can be overwritten in the configuration file.
 
 
 | Parameter | Description | Required | Example |
 |-----------|-------------|---------|---------|
 | instName | Instance name, corresponds to the instance user | yes | tsminst1 |
 | snapPrefix | Name prefix of the snapshot, used to create and restore snapshot	| yes | tsminst1-snap |
-| dirsToSnap | file system name and fileset name, used to create and restore snapshot. If fileset name is not given, global snapshot are used. | yes |	fsname+fsetname  |
+| dirsToSnap | List the file system and fileset names used by the instance. Array with one or more elements where each element includes one filesystem and one fileset name (if available). It is important that all file system and filesetnames used by the instance are in this array | yes | `"dirsToSnap": [ {  "fsName": "tsmdb",  "fsetName": "inst01" } ]`  |
+| dirsToSnap.fsName | Name of the file system of the fileset | yes | tsmdb  |
+| dirsToSnap.fsetName | Name of the fileset that is used by the instance. If the instance is not using a fileset, then the fileset name can be omitted. Consequently global snapshots are managed in the file system.  | no | inst01  |
 | snapRetention | Retention time in days for the snapshot, default is 0 days. Snapshots cannot be deleted during retention time	| no | 5 |
 | dbName | Name of the Db2, default is TSMDB1 | no | TSMDB1 | 
 | serverInstDir | Instance directory of the server (where dsmserv.opt resides). Must only be specified if different to instance user home. Default is instance user home directory.	| no | /tsminst/inst01/home |
@@ -436,7 +458,7 @@ The configuration of each Storage Protect instance is described in the configura
 When the parameters `apiServerIP`, `apiServerPort` and `apiCredential` are defined in the configuration file, then the Storage Scale REST API is used instead of the command line. Parameter `apiCredential` can also be provided as environment variable. When the REST API is used, then the restore of immutable snapshots is always done manually (see section [Restore safeguarded copy](#Restore-safeguarded-copy) for more details).
 
 
-The configuration parameter for each Storage Protect instance is described as a JSON-formatted objects in the configuration file `isnapconfig.json`. Here is an example for the configuration file for two instances (`tsminst1` and `tsminst2`). The instance `tsminst1` is configured to use the REST API, while instance `tsminst2` is configured to use the CLI in automatic restore mode. The parameter `dirsToSnap` includes the file system and fileset name for each instance individually in the form: `fsName+fsetName`:
+The configuration parameter for each Storage Protect instance is described as a JSON-formatted objects in the configuration file `isnapconfig.json`. Here is an example for the configuration file for two instances (`tsminst1` and `tsminst2`). The instance `tsminst1` is configured to use the REST API, while instance `tsminst2` is configured to use the CLI in automatic restore mode. The parameter `dirsToSnap` is an array where each element describes the filesystem and fileset name used by the instances:
 
 ```
 [
@@ -450,7 +472,34 @@ The configuration parameter for each Storage Protect instance is described as a 
 		"apiServerIP": "REST API server IP",
 		"apiServerPort": "REST API server IP, default is 443",
 		"apiCredential": "base64 encoded API user User:Password",
-		"dirsToSnap": ["tsmdb+inst01", "tsmlog+inst01", "tsmalog+inst01", "tsmstg+inst01", "tsminst+inst01", "tsmbackup+inst01"]
+		"autoRestore": false,
+        "dirsToSnap": 
+         [
+           {  
+              "fsName": "tsmdb",
+              "fsetName": "inst01"
+           },
+           {  
+              "fsName": "tsmlog",
+              "fsetName": "inst01"
+           },		   
+           {  
+              "fsName": "tsmalog",
+              "fsetName": "inst01"
+           },
+           {  
+              "fsName": "tsmstg",
+              "fsetName": "inst01"
+           },
+           {  
+              "fsName": "tsminst",
+              "fsetName": "inst01"
+           },		   
+           {  
+              "fsName": "tsmdbb",
+              "fsetName": "inst01"
+           }
+         ]
 	},
 	{
 		"instName": "tsminst2",
@@ -460,12 +509,41 @@ The configuration parameter for each Storage Protect instance is described as a 
 		"serverInstDir": "/tsminst/inst02/home",
 		"sudoCommand": "/usr/bin/sudo",
 		"autoRestore": true
-		"dirsToSnap": ["tsmdb+inst02", "tsmlog+inst02", "tsmalog+inst02", "tsmstg+inst02", "tsminst+inst02", "tsmbackup+inst02"]
+        "dirsToSnap": 
+         [
+           {  
+              "fsName": "tsmdb",
+              "fsetName": "inst02"
+           },
+           {  
+              "fsName": "tsmlog",
+              "fsetName": "inst02"
+           },		   
+           {  
+              "fsName": "tsmalog",
+              "fsetName": "inst02"
+           },
+           {  
+              "fsName": "tsmstg",
+              "fsetName": "inst02"
+           },
+           {  
+              "fsName": "tsminst",
+              "fsetName": "inst02"
+           },		   
+           {  
+              "fsName": "tsmdbb",
+              "fsetName": "inst02"
+           }
+         ]		
 	}
 ]
 ``` 
 
-The configuration file must be stored in the same directory along with the `isnap-scripts` (e.g., `/usr/local/bin`). It must have read permissions for the instance users or instance user group. 
+There is a [template of the configuration file](isnapconfig.template.json) in this repo. The configuration file must be stored in the same directory along with the `isnap-scripts` (e.g., `/usr/local/bin`) with the file name `isnapconfig.json`. It must have read permissions for the instance users or instance user group. 
+
+
+When not done already, then copy the configuration file template `isnapconfig.template.json` to `isnapconfig.json` and adjust the configuration file.
 
 
 
@@ -484,6 +562,9 @@ echo -n user:secret | base64
 dXNlcjpzZWNyZXQ=
 ```
 
+Add the value above to the parameter `apiCredential` in the configuration file `isnapconfig.json`. 
+
+
 The following example shows how to invoke the script `isnap-list.sh` with the REST API credentials provided as environment variable:
 
 ```
@@ -497,67 +578,18 @@ It is recommended to test the API connection from the servers where the scripts 
 curl -k -X GET --header 'Accept: application/json' --header 'Authorization: Basic [base64-encoded-user:secret]' 'https://GUI-Server:GUI-Port/scalemgmt/v2/cluster'
 ```
 
-
-### Configure custom event notification
-
-The creation and deletion of consistent immutable snapshot is usually automated via scheduler. When the creation or deletion of consistent immutable snapshots fails, then an event can be raised with the Storage Scale system health monitoring. This event is visible in the GUI and can be forwarded to the datacenter monitoring infrastructure via SNMP, email or webhooks. This way the administrator is immediatelly informed. 
-
-Storage Scale allows [creating and raising custom events](https://www.ibm.com/docs/en/storage-scale/5.2.3?topic=STXKQY_5.2.3/com.ibm.spectrum.scale.v5r10.doc/bl1adv_createuserdefinedevents.htm). This is based on a custom event definitions in JSON format in file `custom.json`. Find below an example of events defined in `custom.json`:
-
-```
-{
-"snap_warn":{
-       "cause":"Creating consistent snapshots ended with warnings.",
-        "user_action":"Investigate the error message and logs.",
-        "scope":"NODE",
-        "code":"cu_1803",
-        "description":"Creating snapshots using the isnap-create script ended with warnings.",
-        "event_type":"INFO",
-        "message":"Warning creating snapshot for instance {0}. Message: {1}",
-        "severity":"WARNING"
- },
-"snap_fail":{
-       "cause":"Creating consistent snapshots ended with errors. ",
-        "user_action":"Investigate the error message and logs.",
-        "scope":"NODE",
-        "code":"cu_1804",
-        "description":"Creating snapshot using the isnap-create script ended with errors. Investigate the error message and logs.",
-        "event_type":"INFO",
-        "message":"Error creating snapshot for instance {0}. Message: {1}",
-        "severity":"ERROR"
- },
-"delsnap_fail":{
-       "cause":"Deleting snapshot(s) failed.",
-        "user_action":"Investigate the error message and logs.",
-        "scope":"NODE",
-        "code":"cu_1805",
-        "description":"Deleting snapshot using the isnap-del script ended with errors. Investigate the error message and logs.",
-        "event_type":"INFO",
-        "message":"Error deleting snapshot for instance {0}. Message: {1}",
-        "severity":"ERROR"
- }
-}
-```
-
-The custom event definition must be installed on all Storage Scale nodes running Storage Protect instance. Or in other words, on all nodes where the `isnap-scripts` are installed. Peform the following steps: 
-- Copy the file `custom.json` to `/var/mmfs/mmsysmon/` and create a symlink to this file under `/usr/lpp/mmfs/lib/mmsysmon/`.
-- Next restart the Storage Scale monitoring services `systemctl restart mmsysmon.service`
-- Restart the GUI service on the Storage Scale GUI node: `systemctl restart gpfsgui.service` 
-
-Once the custom events are installed on all Storage Protect nodes, test if the events are working:
-
-```
-mmhealth event show snap_fail
-mmhealth event show snap_warn
-mmhealth event show delsnap_fail
-```
-
-The scripts `isnap-create.sh` and `isnap-del.sh` raise custom events using the Storage Scale command `mmsysmonc`. This requires the instance user to have privileges to run the `mmsysmonc` command (see [Sudo configuration](#Sudo-configuration)). By default, the command to raise events (`mmsysmonc`) is commented out in the scripts. 
-
-
 ### Test the scripts
 
-To test the scripts change to the instance user (for example `tsminst1`) and test the scripts:
+To test the scripts change to the instance user (for example `su - tsminst1`).
+
+Verify the environment and configuration:
+
+```
+# su - tsminst1
+$ isnap-verify.sh
+```
+
+Ensure that `isnap-verify.sh` does not report errors. If errors are reported, then the console output has further guidance how to resolve this. Once `isnap-verify.sh` does not report any errors, other `isnap` scripts can be tested:
 
 ```
 # su - tsminst1
@@ -579,8 +611,365 @@ Subsequently, source the `.profile`:
 $ source .profile
 ```
 
+------------------------------
 
-### Create schedules
+## Scripts and Scheduling
+
+This section describes the `isnap` scripts and methods for scheduling these. In addition it provides guidance for configuring event notification in IBM Storage Scale.
+
+All scripts require a valid configuration file `isnapconfig.json`, see section [Adjust configuration file](#Adjust-configuration-file) for more details. 
+
+All scripts and the configuration file are stored in a common directory that has read and execute permissions for the instance users or group (e.g., `/usr/local/bin`). 
+
+
+### Configuration verification
+
+Use the [isnap-verify.sh](isnap-verify.sh) script to verify the configuration and the environment. This script performs the following checks:
+
+- check command line parameter
+- check if the globale function file `isnapfunctions.sh` exists
+- check if the operating system is supported (Linux or AIX)
+- verify if the required tools are installed (see section [Operating system specific tools](#Operating-system-specific-tools))
+- parse and check parameters for the instance user in the configuration file `isnapconfig.json`
+- check if the instance user is configured on this server
+- check if the Storage Protect for the instance user is running
+- if the REST API is not used, verify the sudo configuration (see section [Adjust sudo configuration](#Adjust-sudo-configuration))
+- check if the file system and fileset names defined in the configuration file exist in the cluster
+- print the configuration parameters
+
+
+**Syntax:** 
+
+```
+isnap-verify.sh [-i instance-user-name | --help]
+ -i instance-user-name:  Name of the instance (user) for which the snapshots are listed (optional, default is user running this command).
+ -h | --help:            Show this help message (optional).
+```
+
+Verify the console output and ensure that there are no errors before using the `isnap` scripts.
+
+
+### Create safeguarded copy
+
+Safeguarded copies are created using the script [isnap-create.sh](isnap-create.sh). This script must be run in the environmental context of the instance user, because it requires interactions with the Storage Protect database. This script must be run on the server that runs the Storage Protect instance. 
+
+The creation of safeguarded copies runs in three phases:
+
+- **Phase 1:** Check configuration parameter and that Storage Protect instance is running, connect to the instance Db2 and write suspend the Db2. 
+- **Phase 2:** Freeze file systems, create SGC for all relevant filesets using the `mmcrsnapshot` command.
+- **Phase 3:** Unfreeze file sysetms and resume the Db2 of the instances. 
+
+
+The `isnap-create.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group.  
+
+The Storage Protect instance must be running. 
+
+If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
+
+**Syntax:**
+
+```
+isnap-create.sh -r | --run 
+	-r | --run: performs the workflow to create consistent snapshots (required)
+```
+
+
+This script creates SGC for all relevant filesets defined as parameter `dirsToSnap` in the configuration file `isnapconfig.json`. The name of the SGC created at a given point in time is composed from the `snapPrefix` parameter and the current time stamp. The retention time configured in parameter `snapRetention` is applied for all SGC.
+
+If the Storage Protect server instance is not running, or the script is executed on a node where the Storage Protect instance does not run, then no safeguarded copy is created. 
+
+The script writes runtime information to standard out. 
+
+
+**Note:** The `isnap-create.sh` script can be scheduled to run periodically. See section [Scheduling safeguarded copies](#Scheduling-safeguarded-copies) for more guidance about scheduling. 
+
+**Note:** The `isnap-create.sh` can raise customer events in case of errors. See section [Configure custom event notification](#Configure-custom-event-notification) for more guidance about custom event notifications.
+
+
+### List safeguarded copy
+
+Safeguarded copies are listed by Storage Protect instance using the script [isnap-list.sh](isnap-list.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
+
+The script uses the command `mmlssnapshot`. If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
+
+The `isnap-list.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
+
+
+**Syntax:**
+
+```
+isnap-list.sh [-i instance-user-name -s snapshot-name -v -h | --help]
+	-i instance-user-name: 	Name of the instance (user) for which the snapshots are listed (optional, default is user running this command).
+	-s snapshot-name:      	Snapshot name to be listed (checked) for all relevant file systems and filesets (optional, lists all snapshot by default).
+	-v:                    	Show allocated blocks (optional, does not work with REST API)
+	-h | --help:			Show this help message (optional).
+```
+
+
+The script lists the snapshots for each file system and fileset configured for the instance. The parameter `-v` shows the allocated capacity for each snapshot. This parameter `-v` only works when the CLI is used. It does not work with the REST API, because the REST API endpoint does not provide capacity information. Here is an example of the output:
+
+```
+Snapshots in file system tsmdb: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  663       Valid   Tue Nov  5 05:00:43 2024  Thu Nov  7 05:00:05 2024  srv02           1.465G    7.547M
+tsminst2-20241106050005  664       Valid   Wed Nov  6 05:00:43 2024  Fri Nov  8 05:00:05 2024  srv02           1.483G    7.547M
+
+Snapshots in file system tsmlog: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:44 2024  Thu Nov  7 05:00:05 2024  srv02           6.504G     6.75M
+tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:43 2024  Fri Nov  8 05:00:05 2024  srv02            5.58G    6.688M
+
+Snapshots in file system tsmalog: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:37 2024  Thu Nov  7 05:00:05 2024  srv02           2.902G     3.25M
+tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:37 2024  Fri Nov  8 05:00:05 2024  srv02           2.877G     3.25M
+
+Snapshots in file system tsmstg: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:38 2024  Thu Nov  7 05:00:05 2024  srv02           32.31G    20.53M
+tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:38 2024  Fri Nov  8 05:00:05 2024  srv02           32.28G    20.31M
+
+Snapshots in file system tsminst: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:39 2024  Thu Nov  7 05:00:05 2024  srv02           39.34M    17.28M
+tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:38 2024  Fri Nov  8 05:00:05 2024  srv02           29.39M    17.28M
+
+Snapshots in file system tsmbackup: [data and metadata]
+Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
+tsminst2-20241105050005  671       Valid   Tue Nov  5 05:00:46 2024  Thu Nov  7 05:00:05 2024  srv02           7.221G     5.25M
+tsminst2-20241106050005  672       Valid   Wed Nov  6 05:00:45 2024  Fri Nov  8 05:00:05 2024  srv02           7.112G     5.25M
+
+```
+
+**Note:** Parameter `-s snapshot-name` can be used to check if a particular snapshot exists on all file systems and filesets. 
+
+
+### Delete safeguarded copy
+
+Safeguarded copies can be deleted for a Storage Protect instance using the script [isnap-delete.sh](isnap-delete.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
+**Notes:** Safeguarded copies cannot be deleted unless they are expired. 
+
+The script uses the command `mmdelsnapshot`. If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
+
+The `isnap-delete.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
+
+**Syntax:**
+
+```
+isnap-delete.sh -s snapshot-name | -g snapshot-age [-i instance-user-name -p]
+  -s snapshot-name:      Name of the snapshot to be deleted from all file systems (mutually exclusive with option -g)
+  -g snapshot-age:       Age of snapshots in days to be deleted from all file systems (mutually exclusive with option -s)
+  -i instance-user-name: Instance user name, default is the user running this script. 
+  -p:                    Preview snapshot names to be deleted from all file systems (optional). Does not deleted snapshots, just lists the snapshots to be deleted. 
+```
+
+The snapshot(s) to be deleted can either be specified with the snapshot name (parameter `-s snap-name`) or with the age of the snapshot in days (parameter `-g snap-age`). When specifying snapshot age, then all snapshots are deleted that are older than `snap-age` days relative to the date and time when the script is executed. The date and time in (hh:mm:ss) is taken into account. 
+
+Preview mode (parameter `-p`) allows to preview the snapshots that would be deleted, but does not actually delete snapshots. 
+
+The scripts writes runtime information to standard out. 
+
+**Note:** The `isnap-delete.sh` script can be scheduled to run periodically. See section [Scheduling safeguarded copies](#Scheduling-safeguarded-copies) for more guidance about scheduling. 
+
+**Note:** The `isnap-delete.sh` can raise customer events in case of errors. See section [Configure custom event notification](#Configure-custom-event-notification) for more guidance about custom event notifications.
+
+
+### Restore safeguarded copy
+
+Safeguarded copies are restored using the script [isnap-restore.sh](isnap-restore.sh). This script must be run in the environmental context of the instance user, because it requires interactions with the Storage Protect database. This script must be run on the server, where the Storage Protect instance instance is configured. The Storage Protect instance must be stopped to run this script. 
+
+The restoration of safeguarded copies runs in three phases:
+
+- **Phase 1:** Check that the instance is down, restore the SGC for all relevant Storage Scale filesets using the `mmrestorefs` command.
+- **Phase 2:** Restart the instance Db2 and resume the instance Db2.  
+- **Phase 3:** Start the Storage Protect instance in foreground and in maintenance mode.
+
+
+**Attention:** If node replication is enabled on the Storage Protect server instance that was restored, then disable replication after the restore completed using the command:
+
+```
+> disable replication
+```
+
+Afterwards perform the procedure [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore) to re-synchronize the source and the target server.
+
+
+**Note:** The script must be exectured as instance user on the server where the instance was running. The script requires that the instance is stopped. When running the script on one server while the instance is running on another server, the script does not detect this and performs the restore operation while the instance may be running on another server. This will cause the instance to become unavailable and potentially corrupted.
+
+**Syntax:**
+
+```
+isnap-restore.sh snapshot-name | -h | --help
+	snapshot-name: specifies the name of the snapshot to be restored. 
+	-h | --help:   show the syntax
+```
+
+The script does not perform the restore under the following conditions
+
+- Configuration parameters in the configuration are not valid
+- Storage Protect instance is still running on the server
+- Storage Scale REST API does not have the role `Snapshot Administrator`
+- Snapshot to be restored does not exist on all filesets
+
+
+Depending on the parameter configure in `isnapconfig.json` the snapshot restore in performed in automated or in manual mode. In general, if the REST API is configured in the configuration file, then the restore in performed in manual mode, regardless of the setting of parameter `autoRestore` (see [Restore in automated mode](#Restore-in-automated-mode)). If the command line (CLI) is used, then the setting of parameter `autoRestore` is considered. 
+
+If the parameter `autoRestore` is set to `true` then the restore in done in automated mode (see [Restore in manual mode](#Restore-in-manual-mode)). If the parameter is set to `false` then the restore is done in manual mode. For more information about configuration parameters see [Adjust configuration file](#Adjust-configuration-file).
+
+
+#### Restore in automated mode
+
+Automated restore can only be done when the REST API is not configured in the configuration file and the parameter `autoRestore` is set to `true`. In automated mode all three phases are executed automatically. Command output is written to the console. 
+
+At the end of the restore in automated mode, the Storage Protect instance is started in maintenance mode. In this mode the SP server is started in the foreground on the console. It is important to observe the messages when the server starts to ensure that the restoration was successful. 
+
+If node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. While the restored Storage Protect instance is in maintenance mode, disable replication using the command:
+
+```
+> disable replication
+```
+
+Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
+
+
+If the restore in automated mode fails, then check the command outputs on the console, correct the problem and run the restore again. 
+
+
+#### Restore on manual mode
+
+If the REST API configured in the configuration file or if the REST API is not configured in the configuration and the parameter `autoRestore` is set to `false`, then the restore in executed in manual mode. In manual mode the user obtains instruction for the restore on the console. During manual restore the following steps are performed:
+
+- validate configuration parameter in the configuration file
+- ensure that the instance is not running on the server. If the instance is running, then the restore is aborted.
+- ensure that the snapshot to be restore exists on all file systems and filesets
+- instruct the user to restore the snapshots by providing the necessary commands. The user must executed these commands with a privileged user and confirm the successful execution in the console.
+- show information about mounted filesystems and fileset and instruct the user to check if the required filesystems are mounted and filesets are linked. The user must confirm the checks on the console.
+- show information about the instance configuration
+- instruct the user to start the database manager, resume the database and start the SP server instance in maintenance mode
+- once the instance was successfully started in maintenance mode, the user can perform necessary checks such as audit storage pools and devices.
+- if node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. While the restored Storage Protect instance is in maintenance mode, disable replication using the command:
+
+	```
+	> disable replication
+	```
+	Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
+
+- Once all checks are successfull, the user can `halt` the instance in maintenance mode and start the instance in normal mode. 
+
+
+If the restore in manual mode fails, then check the command outputs on the console, correct the problem and run the restore again. 
+
+
+#### General restore considerations
+
+If the server instance directory is different than the instance user home directory, then the variable `serverInstDir` must be set to the server instance directory path in the configuration file (see [Adjust configuration file](#Adjust-configuration-file)). Otherwise, starting the Storage Protect instance in maintenance mode does not work. 
+
+When using the Storage Scale REST API, then the API user must have the role `snapshot administrator`. 
+
+The `isnap-restore.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
+
+The Storage Protect instance must not be running when running the scripts.
+
+
+**Note:** If node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
+
+**Note:** If there are nested independent filesets within the independent fileset to be snapped, then these nested independent are not included in the snapshot. Therefore, it is not supported to use nested independent fileset. 
+
+**Note:** If quota is enabled on file systems and filesets, then the snapshot restore may fail. Disable quota prior to restore and enable quota after the snapshot restore. Alternatively, unmount the file system and perform the snapshot restore. 
+
+**Note:** When running `isnap-restore.sh` in automated mode (no REST API is used or `autoRestore=false`) and the instance home directory is not accessible, then it requires to run `isnap-restore.sh` two times. The first time `isnap-restore.sh` restores the instance home directory but fails to start the db2 because it could not source the environment initially. Prior running `isnap-restore.sh` a second time, login as instance user again to source the environment. After the second run, the db2 will be started, set to write resume and the instance is started in maintenance mode. 
+Alternatively, the instance can be started manually, after the first run. Make sure that the first run restored the snapshots and perform the following steps:
+- Logout as instance user
+-	Login as instance user
+- Run: `db2start`
+- Run: `db2 restart db $dbName write resume`
+- If the server instance directory is different to instance user home, then change to the server instance directory
+- Run: `dsmserv maintenance`
+
+After the instance started in maintenance mode and was verified, then halt the instance and start it normally. 
+
+
+### Filesystem statistics
+
+File system usage information can be displayed using the script [isnap-fscap.sh](isnap-fscap.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
+
+The `isnap-fscap.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
+
+
+**Syntax:**
+
+```
+Syntax: isnap-fscap.sh [-i instance-user-name]
+  -i instance-user-name: instanz name to the fileset capacities
+```
+
+The latest version of `isnap-fscap.sh` calculates the capacity occupied in the filesystems or filesets without SGC and the capacity occupied by all SGC for the subject filesystem or fileset. It further calculates an extra capacity factor using the formula: 
+
+`(capacity in SGC / (capacity in fileset - occupied capacity in SGC)
+
+The intention of the factor is to reflect the amount of extra capacity required for the filesystems or filesets. Here is an example of the output:
+
+```
+INFO: Wed Sep 10 16:59:37 CEST 2025 program /usr/local/bin/isnap-fscap.sh version 1.4 started by root
+INFO: Wed Sep 10 16:59:38 CEST 2025 Getting capacity statistic for all filesystems of instance tsminst3 via command line.
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:42             tsmdb                 2.74               5.52            2.01
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:44          tsmctlog                15.83              33.71            2.12
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:45           tsmalog                 6.08              15.35            2.52
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:47            tsmstg               444.00             243.75            0.54
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:50           tsminst                 0.30               0.42            1.40
+
+Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
+2025-09-10@16:59:51          smbackup                 8.33               0.75            0.09
+```
+
+Note, the scipt uses the configuration file (see [Adjust configuration file](#Adjust-configuration-file)) to determine file system and fileset combination of the instance. When running this script as non-instance user, then specify the instance user name with the parameter `-i instance-user`.
+
+**Note:** The `isnap-fscap.sh` script can be scheduled to run periodically and write the output into a file. See section [Scheduling safeguarded copies](#Scheduling-safeguarded-copies) for more guidance about scheduling. 
+
+
+### Wrapper script
+
+The wrapper script `isnap-wrapper.sh` can be used to schedule SGC operations such as creation, deletion, list and file system capacity statistics. The wrapper script is launched by the root user and executes the specified SGC operations as instance user (via `su instanceUser -c "SGC operation command"`). The `isnap-wrapper.sh` script is placed on the Storage Protect server and can be invoked by a scheduler running either local on the server or remotely. 
+
+If the environmental variable `apiCredential` is set, then this variable is passed to the appropriate `isnap` script. The environmental variable `apiCredential` can be used to pass Storage Scale REST API credentials to the `isnap` script. See section [Obtain REST API credentials](#Obtain-REST-API-credentials) for more details. 
+
+
+**Syntax:**
+
+```
+isnap-wrapper.sh -i inst-name [-c | -d age | -l | -f ]
+  -i inst-name: name of the instance to be processed (required)
+
+  Even one of the following operation arguments is required.
+  -c:     create snapshot - invokes isnap-create.sh -r
+  -d age: delete snapshots older than age - invokes isnap-delete.sh -g age
+  -l:     list snapshots - invokes isnap-list.sh
+  -f:     list fileset and snapshot capacities - invokes isnap-fscap.sh
+
+  To get help
+  -h | --help:   Show this help message (optional).
+```
+
+The instance name must match the name of the Storage Protect instance scheduling the operation.
+
+One operation (create, delete, list or fscap) can be specified for each invokation of `isnap-wrapper.sh`. 
+
+The `isnap-wrapper.sh` parses the command line parameters and invokes the appropriate `isnap` script to execute the requested operation. 
+
+The `isnap-wrapper.sh` creates log files for each instance and operation in the directory `/var/log/isnap`. The log file name is composes as `instanceName-operation.log`. For example, for the creation of SGC for instance tsminst1, the log file name is `tsminst1-create.log`. When required log rotation should be configured for this directory. 
+
+
+### Scheduling safeguarded copies
 
 The creation and deletion of consistent immutable snapshots can be scheduled with different methods, such as system scheduler like `cron`, Storage Protect client schedules or external schedulers. The creation of consistent immutable snapshots must be executed by the instance user (for example `tsminst1`), hence the schedule must be created in the context of the instance user. 
 
@@ -616,11 +1005,11 @@ An alternative way to schedule the creation of consistent immutable snapshots is
 ```
 
 
-Consistent immutable snapshots that are expired based on the snapshot retention time can be deleted. The snapshot retention time is configured in the configuration file as parameter `snapRetention` (see [Adjust configuration files](#Adjust-configuration-files)). To accommodate the automated deletion of SGC that are older than the retention time, the script `isnap-del.sh` is used (see [Delete safeguarded copy](#Delete-safeguarded-copy)). The example below deletes SGC that are older than 10 days. 
+Consistent immutable snapshots that are expired based on the snapshot retention time can be deleted. The snapshot retention time is configured in the configuration file as parameter `snapRetention` (see [Adjust configuration file](#Adjust-configuration-file)). To accommodate the automated deletion of SGC that are older than the retention time, the script `isnap-delete.sh` is used (see [Delete safeguarded copy](#Delete-safeguarded-copy)). The example below deletes SGC that are older than 10 days. 
 
 ```
 # delete snapshots older than 10 days at 00:00
-15 00 * * * /usr/local/bin/isnap-del.sh -i tsminst1 -g 10 >> /tmp/snapdel/tsminst1-snapdel.log 2>&1
+15 00 * * * /usr/local/bin/isnap-delete.sh -i tsminst1 -g 10 >> /tmp/snapdel/tsminst1-snapdel.log 2>&1
 ```
 
 **Note:** the age of the snapshot given with the parameter `-g` must be equal or greater than the snapshot retention time given in configuration parameter `snapRetention`. 
@@ -718,326 +1107,84 @@ Start and enable the client acceptor daemon service:
 Test and monitor the client schedules. The `isnap-wrapper.sh` scripts stores log files by default in `/var/log/isnap`. The client acceptor stores log files in `/opt/tivoli/tsm/client/ba/bin/dsmsched-isnap-scheduler.log` (as provided as parameter `SCHEDLOGName` in file `dsm.sys` above.)
 
 
-------------------------------
+### Configure custom event notification
 
-## Workflows and scripts
+The creation and deletion of consistent immutable snapshot is usually automated via scheduler. When the creation or deletion of consistent immutable snapshots fails, then an event can be raised with the Storage Scale system health monitoring. This event is visible in the GUI and can be forwarded to the datacenter monitoring infrastructure via SNMP, email or webhooks. This way the administrator is immediatelly informed. 
 
-This section describes the workflows and scripts implementing these workflows. All scripts require a valid configuration file `iisnapconfig.json`, see section [Adjust configuration files](#Adjust-configuration-files) for more details. 
-
-All scripts and the configuration file are stored in a common directory that has read and execute permissions for the instance users or group (e.g., `/usr/local/bin`). 
-
-
-### Create safeguarded copy
-
-Safeguarded copies are created using the script [isnap-create.sh](isnap-create.sh). This script must be run in the environmental context of the instance user, because it requires interactions with the Storage Protect database. 
-
-The creation of safeguarded copies runs in three phases:
-
-- **Phase 1:** Check configuration parameter and that Storage Protect instance is running, connect to the instance Db2 and write suspend the Db2. 
-- **Phase 2:** Freeze file systems, create SGC for all relevant filesets using the `mmcrsnapshot` command.
-- **Phase 3:** Unfreeze file sysetms and resume the Db2 of the instances. 
-
-
-The `isnap-create.sh` script requires the configuration file `iisnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group.  
-
-The Storage Protect instance must be running. 
-
-If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
-
-**Syntax:**
+Storage Scale allows [creating and raising custom events](https://www.ibm.com/docs/en/storage-scale/5.2.3?topic=STXKQY_5.2.3/com.ibm.spectrum.scale.v5r10.doc/bl1adv_createuserdefinedevents.htm). This is based on a custom event definitions in JSON format in file [custom.json](custom.json). Find below an example of events defined in `custom.json`:
 
 ```
-isnap-create.sh -r | --run 
-	-r | --run: performs the workflow to create consistent snapshots (required)
+{
+"snap_warn":{
+       "cause":"Creating consistent snapshots ended with warnings.",
+        "user_action":"Investigate the error message and logs.",
+        "scope":"NODE",
+        "code":"cu_1803",
+        "description":"Creating snapshots using the isnap-create script ended with warnings.",
+        "event_type":"INFO",
+        "message":"Warning creating snapshot for instance {0}. Message: {1}",
+        "severity":"WARNING"
+ },
+"snap_fail":{
+       "cause":"Creating consistent snapshots ended with errors. ",
+        "user_action":"Investigate the error message and logs.",
+        "scope":"NODE",
+        "code":"cu_1804",
+        "description":"Creating snapshot using the isnap-create script ended with errors. Investigate the error message and logs.",
+        "event_type":"INFO",
+        "message":"Error creating snapshot for instance {0}. Message: {1}",
+        "severity":"ERROR"
+ },
+"delsnap_fail":{
+       "cause":"Deleting snapshot(s) failed.",
+        "user_action":"Investigate the error message and logs.",
+        "scope":"NODE",
+        "code":"cu_1805",
+        "description":"Deleting snapshot using the isnap-delete script ended with errors. Investigate the error message and logs.",
+        "event_type":"INFO",
+        "message":"Error deleting snapshot for instance {0}. Message: {1}",
+        "severity":"ERROR"
+ }
+}
 ```
 
+The custom event definition must be installed on all Storage Scale nodes running Storage Protect instance. Or in other words, on all nodes where the `isnap-scripts` are installed. Peform the following steps: 
+- Copy the file `custom.json` to `/var/mmfs/mmsysmon/` and create a symlink to this file under `/usr/lpp/mmfs/lib/mmsysmon/`.
+- Next restart the Storage Scale monitoring services `systemctl restart mmsysmon.service`
+- Restart the GUI service on the Storage Scale GUI node: `systemctl restart gpfsgui.service` 
 
-This script creates SGC for all relevant filesets defined as parameter `dirsToSnap` in the configuration file `iisnapconfig.json`. The name of the SGC created at a given point in time is composed from the `snapPrefix` parameter and the current time stamp. The retention time configured in parameter `snapRetention` is applied for all SGC.
-
-If the Storage Protect server instance is not running, or the script is executed on a node where the Storage Protect instance does not run, then no safeguarded copy is created. 
-
-The script writes runtime information to standard out. 
-
-
-### Restore safeguarded copy
-
-Safeguarded copies are restored using the script [isnap-restore.sh](isnap-restore.sh). This script must be run in the environmental context of the instance user, because it requires interactions with the Storage Protect database. 
-
-The restoration of safeguarded copies runs in three phases:
-
-- **Phase 1:** Check that the instance is down, restore the SGC for all relevant Storage Scale filesets using the `mmrestorefs` command.
-- **Phase 2:** Restart the instance Db2 and resume the instance Db2.  
-- **Phase 3:** Start the Storage Protect instance in foreground and in maintenance mode.
-
-
-**Attention:** If node replication is enabled on the Storage Protect server instance that was restored, then disable replication after the restore completed using the command:
+Once the custom events are installed on all Storage Protect nodes, test if the events are working:
 
 ```
-> disable replication
+mmhealth event show snap_fail
+mmhealth event show snap_warn
+mmhealth event show delsnap_fail
 ```
 
-Afterwards perform the procedure [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore) to re-synchronize the source and the target server.
-
-
-**Note:** The script must be exectured as instance user on the server where the instance was running. The script requires that the instance is stopped. When running the script on one server while the instance is running on another server, the script does not detect this and performs the restore operation while the instance may be running on another server. This will cause the instance to become unavailable and potentially corrupted.
-
-**Syntax:**
+The scripts `isnap-create.sh` and `isnap-delete.sh` have placeholders for raising customer events. These placeholders must be enable. Simply locate the lines starting with:
 
 ```
-isnap-restore.sh snapshot-name | -h | --help
-	snapshot-name: specifies the name of the snapshot to be restored. 
-	-h | --help:   show the syntax
+# $sudoCmd $gpfsPath/mmsysmonc
 ```
 
-The script does not perform the restore under the following conditions
-
-- Configuration parameters in the configuration are not valid
-- Storage Protect instance is still running on the server
-- Storage Scale REST API does not have the role `Snapshot Administrator`
-- Snapshot to be restored does not exist on all filesets
-
-
-Depending on the parameter configure in `isnapconfig.json` the snapshot restore in performed in automated or in manual mode. In general, if the REST API is configured in the configuration file, then the restore in performed in manual mode, regardless of the setting of parameter `autoRestore` (see [Restore in automated mode](#Restore-in-automated-mode)). If the command line (CLI) is used, then the setting of parameter `autoRestore` is considered. 
-
-If the parameter `autoRestore` is set to `true` then the restore in done in automated mode (see [Restore in manual mode](#Restore-in-manual-mode)). If the parameter is set to `false` then the restore is done in manual mode. For more information about configuration parameters see [Adjust configuration files](#Adjust-configuration-files).
-
-
-#### Restore in automated mode
-
-Automated restore can only be done when the REST API is not configured in the configuration file and the parameter `autoRestore` is set to `true`. In automated mode all three phases are executed automatically. Command output is written to the console. 
-
-At the end of the restore in automated mode, the Storage Protect instance is started in maintenance mode. In this mode the SP server is started in the foreground on the console. It is important to observe the messages when the server starts to ensure that the restoration was successful. 
-
-If node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. While the restored Storage Protect instance is in maintenance mode, disable replication using the command:
+And remove the hash (`#`) from the beginning of the line, like this:
 
 ```
-> disable replication
+$sudoCmd $gpfsPath/mmsysmonc
 ```
 
-Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
-
-
-If the restore in automated mode fails, then check the command outputs on the console, correct the problem and run the restore again. 
-
-
-#### Restore on manual mode
-
-If the REST API configured in the configuration file or if the REST API is not configured in the configuration and the parameter `autoRestore` is set to `false`, then the restore in executed in manual mode. In manual mode the user obtains instruction for the restore on the console. During manual restore the following steps are performed:
-
-- validate configuration parameter in the configuration file
-- ensure that the instance is not running on the server. If the instance is running, then the restore is aborted.
-- ensure that the snapshot to be restore exists on all file systems and filesets
-- instruct the user to restore the snapshots by providing the necessary commands. The user must executed these commands with a privileged user and confirm the successful execution in the console.
-- show information about mounted filesystems and fileset and instruct the user to check if the required filesystems are mounted and filesets are linked. The user must confirm the checks on the console.
-- show information about the instance configuration
-- instruct the user to start the database manager, resume the database and start the SP server instance in maintenance mode
-- once the instance was successfully started in maintenance mode, the user can perform necessary checks such as audit storage pools and devices.
-- if node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. While the restored Storage Protect instance is in maintenance mode, disable replication using the command:
-
-	```
-	> disable replication
-	```
-	Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
-
-- Once all checks are successfull, the user can `halt` the instance in maintenance mode and start the instance in normal mode. 
-
-
-If the restore in manual mode fails, then check the command outputs on the console, correct the problem and run the restore again. 
-
-
-#### General restore considerations
-
-If the server instance directory is different than the instance user home directory, then the variable `serverInstDir` must be set to the server instance directory path in the configuration file (see [Adjust configuration files](#Adjust-configuration-files)). Otherwise, starting the Storage Protect instance in maintenance mode does not work. 
-
-When using the Storage Scale REST API, then the API user must have the role `snapshot administrator`. 
-
-The `isnap-restore.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
-
-The Storage Protect instance must not be running when running the scripts.
-
-
-**Note:** If node replication was configured on the Storage Protect instance that was restored, then it must be disabled immediatelly after the restore operation finished. Afterwards the resynchronization between source and target can be configured as described in IBM Documentation [Replicating client node data after a database restore](https://www.ibm.com/docs/en/storage-protect/8.2.1?topic=replication-replicating-client-node-data-after-database-restore).
-
-**Note:** If there are nested independent filesets within the independent fileset to be snapped, then these nested independent are not included in the snapshot. Therefore, it is not supported to use nested independent fileset. 
-
-**Note:** If quota is enabled on file systems and filesets, then the snapshot restore may fail. Disable quota prior to restore and enable quota after the snapshot restore. Alternatively, unmount the file system and perform the snapshot restore. 
-
-**Note:** When running `isnap-restore.sh` in automated mode (no REST API is used or `autoRestore=false`) and the instance home directory is not accessible, then it requires to run `isnap-restore.sh` two times. The first time `isnap-restore.sh` restores the instance home directory but fails to start the db2 because it could not source the environment initially. Prior running `isnap-restore.sh` a second time, login as instance user again to source the environment. After the second run, the db2 will be started, set to write resume and the instance is started in maintenance mode. 
-Alternatively, the instance can be started manually, after the first run. Make sure that the first run restored the snapshots and perform the following steps:
-- Logout as instance user
--	Login as instance user
-- Run: `db2start`
-- Run: `db2 restart db $dbName write resume`
-- If the server instance directory is different to instance user home, then change to the server instance directory
-- Run: `dsmserv maintenance`
-
-After the instance started in maintenance mode and was verified, then halt the instance and start it normally. 
-
-
-### List safeguarded copy
-
-Safeguarded copies are listed by Storage Protect instance using the script [isnap-list.sh](isnap-list.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
-
-The script uses the command `mmlssnapshot`. If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
-
-The `isnap-list.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
-
-
-**Syntax:**
+The placeholder can also be enabled using the following command:
 
 ```
-isnap-list.sh [-i instance-user-name -s snapshot-name -v -h | --help]
-	-i instance-user-name: 	Name of the instance (user) for which the snapshots are listed (optional, default is user running this command).
-	-s snapshot-name:      	Snapshot name to be listed (checked) for all relevant file systems and filesets (optional, lists all snapshot by default).
-	-v:                    	Show allocated blocks (optional, does not work with REST API)
-	-h | --help:			Show this help message (optional).
+# sed -i 's/# $sudoCmd $gpfsPath\/mmsysmonc/$sudoCmd $gpfsPath\/mmsysmonc/g' isnap-create.sh
+# sed -i 's/# $sudoCmd $gpfsPath\/mmsysmonc/$sudoCmd $gpfsPath\/mmsysmonc/g' isnap-delete.sh
 ```
 
+Custom events are raised with the Storage Scale command `mmsysmonc`. The instance user must have privileges to run the `mmsysmonc` command (see [Sudo configuration](#Sudo-configuration)). 
 
-The script lists the snapshots for each file system and fileset configured for the instance. The parameter `-v` shows the allocated capacity for each snapshot. This parameter `-v` only works when the CLI is used. It does not work with the REST API, because the REST API endpoint does not provide capacity information. Here is an example of the output:
+-----------------------------
 
-```
-Snapshots in file system tsmdb: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  663       Valid   Tue Nov  5 05:00:43 2024  Thu Nov  7 05:00:05 2024  srv02           1.465G    7.547M
-tsminst2-20241106050005  664       Valid   Wed Nov  6 05:00:43 2024  Fri Nov  8 05:00:05 2024  srv02           1.483G    7.547M
-
-Snapshots in file system tsmlog: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:44 2024  Thu Nov  7 05:00:05 2024  srv02           6.504G     6.75M
-tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:43 2024  Fri Nov  8 05:00:05 2024  srv02            5.58G    6.688M
-
-Snapshots in file system tsmalog: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:37 2024  Thu Nov  7 05:00:05 2024  srv02           2.902G     3.25M
-tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:37 2024  Fri Nov  8 05:00:05 2024  srv02           2.877G     3.25M
-
-Snapshots in file system tsmstg: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:38 2024  Thu Nov  7 05:00:05 2024  srv02           32.31G    20.53M
-tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:38 2024  Fri Nov  8 05:00:05 2024  srv02           32.28G    20.31M
-
-Snapshots in file system tsminst: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  662       Valid   Tue Nov  5 05:00:39 2024  Thu Nov  7 05:00:05 2024  srv02           39.34M    17.28M
-tsminst2-20241106050005  663       Valid   Wed Nov  6 05:00:38 2024  Fri Nov  8 05:00:05 2024  srv02           29.39M    17.28M
-
-Snapshots in file system tsmbackup: [data and metadata]
-Directory                SnapId    Status  Created                   ExpirationTime            Fileset           Data  Metadata
-tsminst2-20241105050005  671       Valid   Tue Nov  5 05:00:46 2024  Thu Nov  7 05:00:05 2024  srv02           7.221G     5.25M
-tsminst2-20241106050005  672       Valid   Wed Nov  6 05:00:45 2024  Fri Nov  8 05:00:05 2024  srv02           7.112G     5.25M
-
-```
-
-**Note:** Parameter `-s snapshot-name` can be used to check if a particular snapshot exists on all file systems and filesets. 
-
-
-### Delete safeguarded copy
-
-Safeguarded copies can be deleted for a Storage Protect instance using the script [isnap-del.sh](isnap-del.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
-**Notes:** Safeguarded copies cannot be deleted unless they are expired. 
-
-The script uses the command `mmdelsnapshot`. If the configuration parameter `apiServerIP` is specified, then the Storage Scale REST API is used. 
-
-The `isnap-del.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
-
-**Syntax:**
-
-```
-isnap-del.sh -s snapshot-name | -g snapshot-age [-i instance-user-name -p]
-  -s snapshot-name:      Name of the snapshot to be deleted from all file systems (mutually exclusive with option -g)
-  -g snapshot-age:       Age of snapshots in days to be deleted from all file systems (mutually exclusive with option -s)
-  -i instance-user-name: Instance user name, default is the user running this script. 
-  -p:                    Preview snapshot names to be deleted from all file systems (optional). Does not deleted snapshots, just lists the snapshots to be deleted. 
-```
-
-The snapshot(s) to be deleted can either be specified with the snapshot name (parameter `-s snap-name`) or with the age of the snapshot in days (parameter `-g snap-age`). When specifying snapshot age, then all snapshots are deleted that are older than `snap-age` days relative to the date and time when the script is executed. The date and time in (hh:mm:ss) is taken into account. 
-
-Preview mode (parameter `-p`) allows to preview the snapshots that would be deleted, but does not actually delete snapshots. 
-
-The scripts writes runtime information to standard out. 
-
-
-### Filesystem statistics
-
-File system usage information can be displayed using the script [isnap-fscap.sh](isnap-fscap.sh). The script can be executed by any user who has permissions to execute it. When not executed by the instance user, then the command line parameter `-i instance-name` must be provided. 
-
-The `isnap-fscap.sh` script requires the configuration file `isnapconfig.json` to be stored the same directory with read and execute permission for the instance users or group. 
-
-
-**Syntax:**
-
-```
-Syntax: isnap-fscap.sh [-i instance-user-name]
-  -i instance-user-name: instanz name to the fileset capacities
-```
-
-The latest version of `isnap-fscap.sh` calculates the capacity occupied in the filesystems or filesets without SGC and the capacity occupied by all SGC for the subject filesystem or fileset. It further calculates an extra capacity factor using the formula: 
-
-`(capacity in SGC / (capacity in fileset - occupied capacity in SGC)
-
-The intention of the factor is to reflect the amount of extra capacity required for the filesystems or filesets. Here is an example of the output:
-
-```
-INFO: Wed Sep 10 16:59:37 CEST 2025 program /usr/local/bin/isnap-fscap.sh version 1.4 started by root
-INFO: Wed Sep 10 16:59:38 CEST 2025 Getting capacity statistic for all filesystems of instance tsminst3 via command line.
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:42             tsmdb                 2.74               5.52            2.01
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:44          tsmctlog                15.83              33.71            2.12
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:45           tsmalog                 6.08              15.35            2.52
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:47            tsmstg               444.00             243.75            0.54
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:50           tsminst                 0.30               0.42            1.40
-
-Timestamp                     FS-Name     FS-capacity [GB] Snap-capacity [GB]          Factor
-2025-09-10@16:59:51          smbackup                 8.33               0.75            0.09
-```
-
-Note, the scipt uses the configuration file (see [Adjust configuration files](#Adjust-configuration-files)) to determine file system and fileset combination of the instance. When running this script as non-instance user, then specify the instance user name with the parameter `-i instance-user`.
-
-
-### Wrapper script
-
-The wrapper script `isnap-wrapper.sh` can be used to schedule SGC operations such as creation, deletion, list and file system capacity statistics. The wrapper script is launched by the root user and executes the specified SGC operations as instance user (via `su instanceUser -c "SGC operation command"`). The `isnap-wrapper.sh` script is placed on the Storage Protect server and can be invoked by a scheduler running either local on the server or remotely. 
-
-If the environmental variable `apiCredential` is set, then this variable is passed to the appropriate `isnap` script. The environmental variable `apiCredential` can be used to pass Storage Scale REST API credentials to the `isnap` script. See section [Obtain REST API credentials](#Obtain-REST-API-credentials) for more details. 
-
-
-**Syntax:**
-
-```
-isnap-wrapper.sh -i inst-name [-c | -d age | -l | -f ]
-  -i inst-name: name of the instance to be processed (required)
-
-  Even one of the following operation arguments is required.
-  -c:     create snapshot - invokes isnap-create.sh -r
-  -d age: delete snapshots older than age - invokes isnap-del.sh -g age
-  -l:     list snapshots - invokes isnap-list.sh
-  -f:     list fileset and snapshot capacities - invokes isnap-fscap.sh
-
-  To get help
-  -h | --help:   Show this help message (optional).
-```
-
-The instance name must match the name of the Storage Protect instance scheduling the operation.
-
-One operation (create, delete, list or fscap) can be specified for each invokation of `isnap-wrapper.sh`. 
-
-The `isnap-wrapper.sh` parses the command line parameters and invokes the appropriate `isnap` script to execute the requested operation. 
-
-The `isnap-wrapper.sh` creates log files for each instance and operation in the directory `/var/log/isnap`. The log file name is composes as `instanceName-operation.log`. For example, for the creation of SGC for instance tsminst1, the log file name is `tsminst1-create.log`. When required log rotation should be configured for this directory. 
-
-
-
-### Troubleshooting
+## Troubleshooting
 
 **Issue 1**: isnap-scheduler node cannot communicate to the IBM Storage Protect server
 
@@ -1067,4 +1214,6 @@ Please enter your password:
 ```
 After this, the scheduler will start working fine, and the issue mentioned above will be resolved.
 
+--------------------
 END OF DOCUMENT
+--------------------

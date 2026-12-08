@@ -80,27 +80,27 @@ function list_apisnapshot()
   if [[ ! -z $fsetName ]]; then
     # echo "DEBUG: curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName""
 	
-	echo -e "\nSnapshots in file system $fsName and fileset $fsetName (via REST API):"
-	if [[ -a $jqPath ]]; then
-	  printf "%-23s %-7s %-7s %-23s %-31s %-10s %s\n" "SnapshotName" "Id" "State" "CreationTime" "ExpirationTime" "Fileset"
-	  curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName"  2>/dev/null | jq -r '.snapshots[] | [.snapshotName, .snapID, .status, .created, .expirationTime, .filesetName] |  @csv' 2>/dev/null | sed 's/",/\t/g' | sed 's/,"/\t/g' |sed 's/\"//g'
-	  frc=$?
-	else
-	  curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName" 2>/dev/null
-	  frc=$?
-	fi
+	  echo -e "\nSnapshots in file system $fsName and fileset $fsetName (via REST API):"
+	  if [[ -a $jqPath ]]; then
+	    printf "%-23s %-7s %-7s %-23s %-31s %-10s %s\n" "SnapshotName" "Id" "State" "CreationTime" "ExpirationTime" "Fileset"
+	    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName"  2>/dev/null | jq -r '.snapshots[] | [.snapshotName, .snapID, .status, .created, .expirationTime, .filesetName] |  @csv' 2>/dev/null | sed 's/",/\t/g' | sed 's/,"/\t/g' |sed 's/\"//g'
+	    frc=$?
+	  else
+	    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName" 2>/dev/null
+	    frc=$?
+	  fi
   else
     # echo "DEBUG: curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName""
 	
-	echo -e "\nGlobal snapshots in filesystem $fsName: (via REST API)"
-	if [[ -a $jqPath ]]; then
-	  printf "%-23s %-7s %-7s %-23s %-31s %-10s %s\n" "SnapshotName" "Id" "State" "CreationTime" "ExpirationTime" "Fileset"
-	  curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName"  2>/dev/null | jq -r '.snapshots[] | [.snapshotName, .snapID, .status, .created, .expirationTime, .filesetName] | @csv' | 2>/dev/null sed 's/",/\t/g' | sed 's/,"/\t/g' |sed 's/\"//g'
-	  frc=$?
-	else
-	  curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName" 2>/dev/null
-	  frc=$?
-	fi
+	  echo -e "\nGlobal snapshots in filesystem $fsName: (via REST API)"
+	  if [[ -a $jqPath ]]; then
+	    printf "%-23s %-7s %-7s %-23s %-31s %-10s %s\n" "SnapshotName" "Id" "State" "CreationTime" "ExpirationTime" "Fileset"
+	    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName"  2>/dev/null | jq -r '.snapshots[] | [.snapshotName, .snapID, .status, .created, .expirationTime, .filesetName] | @csv' | 2>/dev/null sed 's/",/\t/g' | sed 's/,"/\t/g' |sed 's/\"//g'
+	    frc=$?
+	  else
+	    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/snapshots$snapSuffix?fields=snapshotName%2Cstatus%2CsnapID%2Ccreated%2CexpirationTime%2CfilesetName" 2>/dev/null
+	    frc=$?
+	  fi
   fi
   
   return $frc
@@ -173,6 +173,7 @@ fi
 if ! check_config; then
   exit 2
 fi
+
 #print_config
 
 

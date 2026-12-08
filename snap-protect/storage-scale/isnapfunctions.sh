@@ -20,6 +20,9 @@
 #----------
 # 04/28/26 first implemenation: parse config with new configuration file name and format - version 1.0
 # 06/05/26 define variables gpfsPath, os, maxLoops and sleepTime from script - version 1.1
+# 11/25/26 adopt new format of dirsToSnap in  isnapconfig.json, check if dirsToSnap.fsName exists - version 1.2
+# 11/30/26 set apiServer, apiCredentials and apiPort to "" if API is not used
+# 12/02/26 add function query_apijobid used by create and delete scripts  - version 1.3
 
 
 #==================================================================
@@ -81,7 +84,7 @@ sleepTime=2
 
 
 # version of the global functions
-globFuncVer=1.1
+globFuncVer=1.3
 
 
 #==================================================================
@@ -133,8 +136,42 @@ function parse_config()
     apiServer=$(jq ".[] | select(.instName==\"$instUser\").apiServerIP" $configFile | sed 's/\"//g')
     apiPort=$(jq ".[] | select(.instName==\"$instUser\").apiServerPort" $configFile | sed 's/\"//g')
     autoRestore=$(jq ".[] | select(.instName==\"$instUser\").autoRestore" $configFile | sed 's/\"//g')
-    dirsToSnap=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap | @csv" $configFile | sed 's/\\//g' | sed 's/"//g')
-   
+#    dirsToSnap=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap | @csv" $configFile | sed 's/\\//g' | sed 's/"//g')
+
+    # parse dirsToSnap
+    numEntries=0
+    numEntries=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap[].fsName" $configFile 2>>/dev/null | wc -l)
+    if (( numEntries > 0 )); then
+      k=0
+      while (( k < numEntries )); do
+        fsN=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap[$k].fsName" $configFile | sed 's/"//g')
+        fsetN=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap[$k].fsetName" $configFile | sed 's/"//g')
+        if [[ -z $fsetN || $fsetN == "null" ]]; then
+          fsetN=""
+          plus=""
+        else 
+          plus="+"
+        fi
+        if [[ -z $fsN || $fsN == "null" ]]; then
+          fsN=""
+        fi        
+        if (( k == 0 )); then
+          dirsToSnap=$fsN$plus$fsetN
+        else 
+          dirsToSnap="$dirsToSnap,$fsN$plus$fsetN"
+        fi
+        (( k += 1 ))
+      done
+    else 
+      # tolerate old format
+      dirsToSnap=$(jq ".[] | select(.instName==\"$instUser\").dirsToSnap | @csv" $configFile 2>>/dev/null | sed 's/\\//g' | sed 's/"//g')
+      if [[ ! -z $dirsToSnap ]]; then 
+        echo "WARNING: parameter dirsToSnap may be specified in the old format. Adopt the new format."
+        echo "  DEBUG: dirsToSnap=$dirsToSnap"
+      fi
+      # dirsToSnap=""
+    fi    
+
     # obtain apiCredential which is encoded in base64
     # if apiCredential is not set via environment variable, then get it from the config file
     if [[ -z $apiCredential ]]; then
@@ -142,10 +179,7 @@ function parse_config()
     else
       echo "  DEBUG: parse_config - Using API credentials from environment variable."
     fi
-#    if [[ -z $apiCredential || $apiCredential ==  "null" ]]; then
-#      echo "ERROR: parse_config - parameter apiCredential is not defined in configuration file nor as environment variable."
-#      return 1
-#    fi
+
   else
      echo "ERROR: no configuration found for user $instUser in config file $configFile"
      return 1
@@ -203,14 +237,23 @@ function check_config()
   
     # check if vgsToSnap are set for all entries
     if [[ -z $dirsToSnap || $dirsToSnap == "null" ]]; then
-      echo "ERROR: parameter dirsToSnap is not set forthe instance $instUser in the config file $configFile."
-      frc=2
-    fi
+      echo "ERROR: parameter dirsToSnap is not set for instance $instUser in the config file $configFile."
+      (( frc += 1 ))
+    else
+      for item in $(echo "$dirsToSnap" | sed 's/,/ /g'); do
+        fsN=$(echo $item | cut -d'+' -f 1)
+        fsetN=$(echo $item | cut -d'+' -f 2 -s)
+        if [[ -z $fsN ]]; then
+          echo "ERROR: file system name is not specified for parameter dirsToSnap.fsName for item $item."
+         (( frc += 1 ))
+        fi 
+      done 
+    fi 
 
     # check if SGC prefix is defined
     if [[ -z $snapPrefix || $snapPrefix == "null" ]]; then 
       echo "ERROR: Parameter snapPrefix is not set for instance $instUser in the config file $configFile."
-      frc=2
+      (( frc += 1 ))
     fi
 
     # Check API server, port may have a default
@@ -221,22 +264,19 @@ function check_config()
         rc=$(curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/access" 2>/dev/null| jq ". | .status.code" | sed 's/\"//g')
         if (( rc != 200 )); then
           echo "ERROR: REST API connection to $apiServer failed. Check REST API configuration in configuration file"
-          frc=2
+          (( frc += 1 ))
         fi
       else
         echo "ERROR: REST API credentials not specified for instance $instUser in configuration file $configFile or as environment variable."
-        frc=2
+        (( frc += 1 ))
       fi
     else
       apiServer=""
+      apiCredential=""
+      apiPort=""
     fi
 
-    if (( frc > 0 )); then 
-      echo -e "=============================================================================\n"
-      return $frc
-    else 
-      return 0
-    fi
+    return $frc
 }
 
 
@@ -251,9 +291,7 @@ function check_config()
 # -----------------------------------------------------------------
 function print_config()
 {
-  echo -e "\n-----------------------------------------------------------------"
-  echo "Information for instance user: $instUser"
-  echo "-----------------------------------------------------------------"
+  echo -e "\nInformation for instance user: $instUser"
   echo "  dbName: $dbName"
   echo "  dirsToSnap: $dirsToSnap"
   echo "  snapPrefix: $snapPrefix"
@@ -266,4 +304,48 @@ function print_config()
   echo "  autoRestore: $autoRestore"
 
   return 0
+}
+
+
+# -----------------------------------------------------------------
+# function query_apijobid queries job ID until completion
+#
+# Requires: 
+#   jobId: job ID to query
+#   apiServer to query
+#   apiCredential
+#
+# Return code:
+# 0: success
+# 1: failure
+# -----------------------------------------------------------------
+function query_apijobid()
+{
+
+    loops=0
+    jState="RUNNING"
+    while [[ $jState = "RUNNING" && ! $loops = $maxLoops ]];
+    do
+      echo "  INFO: checking job $jobId for completion (Loop: $loops)."
+      sleep $sleepTime
+
+	    jState=$(curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId" 2>>/dev/null | jq ".jobs[] | .status" 2>>/dev/null | sed 's/"//g')
+      	 
+	    echo "  DEBUG: job $jobId status: $jState"
+	    # if jState is empty, then perform the jobID query without parsing
+	    if [[ -z $jState ]]; then
+	      echo "  INFO: Job status is empty, performing jobID query in unfiltered format:"
+        echo "  DEBUG: command: curl -k -X GET --header 'Accept: application/json' --header \"Authorization: Basic XXX\" \"https://$apiServer/scalemgmt/v2/jobs/$jobId\""
+        sleep $sleepTime
+		    curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/jobs/$jobId"
+	    fi
+	 
+	    (( loops = loops + 1 ))
+    done
+    
+    if [[ $jState == "COMPLETED" ]]; then
+      return 0
+    else
+      return 1
+    fi
 }
