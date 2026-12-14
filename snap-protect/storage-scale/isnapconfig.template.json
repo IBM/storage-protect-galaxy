@@ -8,8 +8,18 @@
     "sudoCommand": "/usr/bin/sudo", 
     "apiServerIP": "GUI host name or IP",
     "apiServerPort": "GUI host port, default 443",
-    "apiCredential": "GUI user credential base64 encoded",
-    "dirsToSnap": ["tsmdb+srv01", "tsmlog+srv01", "tsmalog+srv01", "tsmstg+srv01", "tsminst+srv01", "tsmbackup+srv01"],
+    "apiCredential": "GUI user credentials base64 encoded",
+    "dirsToSnap": 
+     [
+        {  
+          "fsName": "tsmdb",
+          "fsetName": "inst01"
+        },
+        {  
+          "fsName": "tsmlog",
+          "fsetName": "inst01"
+        }
+     ],
     "autoRestore": "true | false"
   },
   {
@@ -22,7 +32,13 @@
     "apiServerIP": "GUI host name or IP",
     "apiServerPort": "GUI host port, default 443",
     "apiCredential": "GUI user credentials base64 encoded",
-    "dirsToSnap": ["tsmdb+srv02", "tsmlog+srv02", "tsmalog+srv02", "tsmstg+srv02", "tsminst+srv02", "tsmbackup+srv02"],
-    "autoRestore": "true | false"    
+    "dirsToSnap":
+     [
+        {  
+          "fsName": "tsmdb",
+          "fsetName": "srv02"
+        }
+     ],
+    "autoRestore": "true | false"
   }
 ]

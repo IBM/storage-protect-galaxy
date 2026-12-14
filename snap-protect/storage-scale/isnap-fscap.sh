@@ -33,6 +33,8 @@
 # 04/28/26 adopt global functions isnapfunctions.sh with new configuration file format - version 1.5
 # 06/02/26 add $sudoCmd to du command, if fsCapOnly = 0, then factor = snapCapNum - version 1.6
 # 06/05/26 move variables gpfsPath, os to isnapfunctions.sh 
+# 11/30/26 corrected GPFS command mmlsfileset
+# 12/02/26 check if bc is installed, if not then exit - version 1.7 
 
 #---------------------------------------
 # global parameters
@@ -44,7 +46,7 @@ funcFile="isnapfunctions.sh"
 snapshotDir=".snapshots"
 
 # version
-ver=1.6
+ver=1.7
 
 
 #------------------------------------------------------------------
@@ -155,6 +157,11 @@ fi
 echo -e "\n============================================================================================="
 echo "INFO: $(date) program $0 version $ver started by $instUser (global function $globFuncVer)"
 
+if ! command -v bc >>/dev/null 2>&1; then
+  echo -e "ERROR: Tool \"bc\" not found. Install the tool and make sure it is in PATH of the user.\n"
+  exit 1
+fi
+
 ### parse arguments from the command line
 verbose=0
 while [[ ! -z "$*" ]];
@@ -239,7 +246,7 @@ do
     # determine fileset path $fsPath
 	  fsPath=""
 	  if [[ -z $apiServer ]]; then
-	    fsPath=$($sudoCmd $gpfsPath/mmlsfileset $fsName | grep $fsetName  | awk '{print $3}')
+	    fsPath=$($sudoCmd $gpfsPath/mmlsfileset $fsName $fsetName 2>>/dev/null | grep -w "$fsetName"  | awk '{print $3}')
 	  else
 	    fsPath=$(curl -k -X GET --header 'Accept: application/json' --header "Authorization: Basic $apiCredential" "https://$apiServer/scalemgmt/v2/filesystems/$fsName/filesets/$fsetName" 2>>/dev/null | jq ".filesets[] | .config.path" 2>>/dev/null | sed 's/\"//g')
 	  fi
