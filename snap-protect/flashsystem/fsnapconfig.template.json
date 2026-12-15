@@ -10,7 +10,7 @@
       "sudoCommand": "/usr/bin/sudo",   
       "apiServerIP": "<Flashsystem-1 IP>",
       "apiServerPort": "<Flashsystem-1 port>",
-      "apiCredential": "base64 encode user:password for FlashSystem API",
+      "apiCredential": "base64 encode user:password for FlashSystem-1 API",
       "autoRestore": " true | false",
       "safeGuarded": "true | false", 
       "vgfsMapping": [
@@ -33,7 +33,7 @@
       "sudoCommand": "/usr/bin/sudo",   
       "apiServerIP": "<Flashsystem-2 IP>",
       "apiServerPort": "<Flashsystem-2 port>",
-      "apiCredential": "base64 encode user:password for FlashSystem API",
+      "apiCredential": "base64 encode user:password for FlashSystem-2 API",
       "autoRestore": "true | false",
       "safeGuarded": "true | false",
       "vgfsMapping": [
