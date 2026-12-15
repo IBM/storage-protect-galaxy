@@ -47,6 +47,7 @@
 # 06/05/26 # if fsUsed == 0 then factor = snapUsed - version 1.5
 # 08/13/26 add structured logging functions (log_info, log_warn, log_debug, log_error) - version 1.5 (Dominic)
 # 08/31/26 fix parameter parsing when calling fsnap-list.sh, remove get_apitoken call - version 1.6
+# 12/07/26 exit if bc tool does not exist.
 
 #---------------------------------------
 # global parameters
@@ -174,6 +175,12 @@ done
 log_info "program $0 version $ver started for instance $instUser (global functions version $globFuncVer)"
 
 
+### if bc tool does not exist, then exit
+if ! command -v bc >>/dev/null 2>&1; then
+  log_error "Tool \"bc\" not found. Install the tool and make sure it is in PATH of the user.\n"
+  exit 1
+fi
+
 ### determe OS and set du parameter, $os comes from functions
 #os=$(uname -s)
 case "$os" in
@@ -184,6 +191,7 @@ AIX)
 *)
   duOpt="-unknownOS";;
 esac
+
 
 ### get the parameters for this instance user from the config_file
 if ! parse_config; then
