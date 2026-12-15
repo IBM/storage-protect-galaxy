@@ -12,7 +12,7 @@ The following changes were published in December 2026 and require actions when u
 |--------|-----------------|------------------|
 | Changed the format of the configuration parameter `dirsToSnap` in configuration file `isnapconfig.json` | Adopt the new format of the configuration parameter `dirsToSnap`. See section [Adjust configuration file](#adjust-configuration-file) | Comply with JSON format standards, make the configuration file easier to read and understand |
 | Added new script `isnap-verify.sh` that checks the configuration and environment | Run this script after deploying `isnap` and before managing snapshots. | Comprehensive check of the environment prior to using `isnap` |
-| Renamed script `isnap-delete.sh` to `isnap-delete.sh` | Adopt the new script name `isnap-delete.sh` in schedules and other forms of automation. Delete the old script `isnap-del.sh` | Provide consistent script naming |
+| Renamed script `isnap-del.sh` to `isnap-delete.sh` | Adopt the new script name `isnap-delete.sh` in schedules and other forms of automation. Delete the old script `isnap-del.sh` and replace it with `isnap-delete.sh` | Provide consistent script naming |
 | Renamed file `isnapconfig.json` to `isnapconfig.template.json` in the repository | For new deployments copy the template file `isnapconfig.template.json` to `isnapconfig.json` and adjust the configuration (see section [Adjust configuration file](#adjust-configuration-file)) | Prevent overwritting the configuration file when cloning the repo. Provide awareness for adjusting the configuration file `isnapconfig.json` upon new deployments. |
 
 
