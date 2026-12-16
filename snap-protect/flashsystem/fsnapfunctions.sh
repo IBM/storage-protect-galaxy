@@ -448,12 +448,6 @@ function check_config()
       done
     fi  
 
-    # check if jq is installed
-    if [[ ! -a $jqPath ]]; then
-      log_error "Tool $jqPath is not installed. Please install the tool and specify the path in the script."
-      frc=2
-    fi
-
     if (( frc > 0 )); then
       log_error "============================================================================="
       return $frc
@@ -498,7 +492,7 @@ function print_config()
   done
 
   j=0
-   echo -e "\n----------------------------------------------------------------"
+  echo -e "\n----------------------------------------------------------------"
   echo "All vg-fs vgfsMapping for instance user $instUser:"
   while (( j <= mapIndex ));
   do

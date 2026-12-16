@@ -3,7 +3,17 @@
 -------------------------
 
 
-## Important information when installing the new version
+## Important information when upgrading the scripts
+
+If the `fsnap` scripts are deployed in a earlier version, then consider the following changes in the new version.
+
+The following changes were published in December 2026 (version 1.9 / global functions 1.6):
+
+| Change | Required action | Reason & benefit |
+|--------|-----------------|------------------|
+| Added new script `fsnap-verify.sh` that checks the configuration and environment | Run this script after deploying `fsnap` and before managing SGC. For more information see section [Configuration verification](#configuration-verification) | Comprehensive check of the environment prior to using `fsnap` |
+| Renamed file `fsnapconfig.json` to `fsnapconfig.template.json` in the repository | For new deployments copy the template file `fsnapconfig.template.json` to `fsnapconfig.json` and adjust the configuration [Adjust configuration file](#Adjust-configuration-file) | Prevent overwritting the configuration file when cloning the repo. Provide awareness for adjusting the configuration file `fsnapconfig.json` upon new deployments. |
+
 
 The following changes were published in August 2026 (version 1.9 / global functions 1.4–1.5):
 
@@ -23,8 +33,6 @@ The following changes were published in June 2026 and require actions when upgra
 | Removed reference to config parameter `consistentSnap` | Update configuration file `fsnapconfig.json` and remove parameter `consistentSnap` when it exists. | SGC with Storage Protect must be consistent. |
 
 
-
-
 ## Introduction
 
 This project provides scripts (Unix bash) that facilitate the creation and restoration of consistent safeguarded copies (SGC) for IBM Storage Protect server instance storing their data in IBM FlashSystems. These scripts use the FlashSystem REST API to manage snapshots. 
@@ -34,7 +42,7 @@ The project also facilitates the creation and restoration of non-consistent SGC 
 
 ### License
 
-This project is under [Apache License 2.0](../../LICENSE).
+This project is under [Apache License 2.0](../LICENSE).
 
 
 -------------------------------
@@ -163,6 +171,7 @@ The `fsnap-scripts` require the following tools to be installed in the operating
 - base64:   decoding API credentials, should be installed in `/usr/bin`. **On AIX** this tool comes with the `coreutils` package from the AIX Linux Toolbox and should be linked in `/usr/bin`. 
 - mktemp:   create temporary directory. **On AIX** this tool comes with the `coreutils` package from the AIX Linux Toolbox and should be linked in `/usr/bin`. 
 - mkfifo:   creates named pipes for db2 logging. **On AIX** this tool comes with the `coreutils` package from the AIX Linux Toolbox and should be linked in `/usr/bin`.
+- bc:       floating point calculation in `fsnap-fscap.sh`
 
 
 The instance user must be configured to use `bash` as initial program shell. This is particularly important **for AIX**, where the default shell is `ksh`. The `ksh` shell causes the instance home directory to be busy during restore. To set the instance user shell to `/usr/bin/bash` in AIX, first enable `/usr/bin/bash` in `/etc/security/login.cfg` and than set the shell in the user configuration. 
@@ -172,7 +181,7 @@ Make sure that the instance user can execute the commands above, for example by 
 
 ### FlashSystem
 
-All volumes used by one Storage Protect instance must be assigned to one or more FlashSystem volume groups. These FlashSystem volume groups must not be used for volumes of other Storage Protect instance. In other words, one FlashSystem volume group must only contain volumes used by one Storage Protect instance. The names of the FlashSystem volume groups are required when configuring the solution (see section [Adjust configuration files](#Adjust-configuration-files)).
+All volumes used by one Storage Protect instance must be assigned to one or more FlashSystem volume groups. These FlashSystem volume groups must not be used for volumes of other Storage Protect instance. In other words, one FlashSystem volume group must only contain volumes used by one Storage Protect instance. The names of the FlashSystem volume groups are required when configuring the solution (see section [Adjust configuration file](#Adjust-configuration-file)).
 
 The volume groups for one instance can be provided by multiple FlashSystems. See section [Filesystems](#Filesystems) for more details about the FlashSystem volume, volume group and file system configuration .
 
@@ -201,7 +210,7 @@ Collect the resulting string and assign it to parameter `apiCredential` in the c
 
 ### Filesystems
 
-File system must be created on volumes provided by the FlashSystems in volume groups. The mount points of the file systems are required when configuring the solution (see section [Adjust configuration files](#Adjust-configuration-files)).
+File system must be created on volumes provided by the FlashSystems in volume groups. The mount points of the file systems are required when configuring the solution (see section [Adjust configuration file](#Adjust-configuration-file)).
 
 Find below an example of the FlashSystem volume groups, volumes, file systems and usage:
 
@@ -261,7 +270,7 @@ The privilege for `mount` and `umount` is required to restore safeguarded copies
 The privilege for `du` is required by the `fsnap-fscap.sh` script to determine the storage capacity stored in the file systems. The privilege for `df` is required by the `fsnap-restore.sh` script to check if file systems are mounted or unmounted. 
 
 
-If a different command than `/usr/bin/sudo` is used for privilege escalation, then the configuration parameter `sudoCommand` can be set to the command that is used in the configuration file `fsnapconfig.json` (see [Adjust configuration files](#Adjust-configuration-files)).
+If a different command than `/usr/bin/sudo` is used for privilege escalation, then the configuration parameter `sudoCommand` can be set to the command that is used in the configuration file `fsnapconfig.json` (see [Adjust configuration file](#Adjust-configuration-file)).
 
 
 ------------------------------
@@ -292,13 +301,14 @@ The following files are included in this project:
 | fsnap-fscap.sh   | Script prints file system and snapshot capacity allocation |
 | fsnap-list.sh    | Script lists SGC for the SP instance |
 | fsnap-restore.sh | Script restores SGC |
+| fsnap-verify.sh  | Script checks the configuration and environment |
 | fsnap-volstate.sh| Script prints volume status for all relevant volume groups |
 | fsnap-wrapper.sh | Script wrapping the other `fsnap-scripts`, can be used with schedulers |
 | fsnapfunctions.sh| Provides common functions and parameters for all `fsnap-scripts` |
-| fsnapconfig.json | Configuration file describing the SP instance and FlashSystem connection |
+| fsnapconfig.template.json | Configuration file template describing the SP instance and FlashSystem connection. Must be copied to file `fsnapconfig.json` |
 
 
-The script files (`*.sh`) are further described in sectio [Workflows and scripts](#Workflows-and-scripts). The configuration file (`fsnapconfig.json`) is described in the next section [Adjust configuration files](#Adjust-configuration-files).
+The script files (`*.sh`) are further described in sectio [Workflows and scripts](#Workflows-and-scripts). The configuration file (`fsnapconfig.json`) is described in the next section [Adjust configuration file](#Adjust-configuration-file).
 
 
 **Note:** Add the script path (e.g. `/usr/local/bin`) to the `$PATH` variable of the instance user.
@@ -308,17 +318,26 @@ The script files (`*.sh`) are further described in sectio [Workflows and scripts
 
 The creation (`fsnap-create.sh`) and restoration (`fsnap-restore.sh`) of SGC must be executed by the Storage Protect instance user because it requires interaction with the Storage Protect Db2 database. For this reason, the scripts and configuration file of this project should be copied to a common directory and file permissions must be set to allow the Storage Protect instance user to execute these scripts. The recommended directory for the `fsnap`-scripts and configuration file is `/usr/local/bin`. 
 
-Copy the `fsnap`-scripts and configuration files to a common directory such as `/usr/local/bin` and adjust the permissions for the instance user and instance user group by replacing `instUser` and `instUserGroup` with the user and group name of the instance user:
+Copy the `fsnap`-scripts to a common directory such as `/usr/local/bin` and adjust the permissions for the instance user and instance user group by replacing `instUser` and `instUserGroup` with the user and group name of the instance user:
 
 ```
 # cd /tmp/snap-protect/flashsystem/
-# cp * /usr/local/bin/
+# cp *.sh /usr/local/bin/
 # cd /usr/local/bin
 # chmod +x fsnap-*.sh
 # chown instUser:instUserGroup fsnap*
 ```
 
-In this example the `fsnap-scripts` were copied to directory `/usr/local/bin` and the permissions are adjusted to `755` for instance user `tsminst1` in instance user group `tsmsrvrs`. The `fsnap-wrapper` script does not require permissions for the instance user `tsminst1` because it can be executed by root. Find below an example of the permission and ownership for the `fsnap-scripts`:
+Copy the configuration file template `fsnapconfig.template.json` to `fsnapconfig.json`:
+
+```
+# cd /tmp/snap-protect/flashsystem/
+# cp fsnapconfig.template.json /usr/local/bin/fsnapconfig.json
+# cd /usr/local/bin
+# chown instUser:instUserGroup fsnapconfig.json
+```
+
+In this example the `fsnap-scripts` and configuration file were copied to directory `/usr/local/bin` and the permissions are adjusted to `755` for instance user `tsminst1` in instance user group `tsmsrvrs`. The `fsnap-wrapper` script does not require permissions for the instance user `tsminst1` because it can be executed by root. Find below an example of the permission and ownership for the `fsnap-scripts`:
 
 ```
 -rw-r--r--. 1 tsminst1 tsmsrvrs  fsnapconfig.json
@@ -328,6 +347,7 @@ In this example the `fsnap-scripts` were copied to directory `/usr/local/bin` an
 -rw-r--r--. 1 tsminst1 tsmsrvrs  fsnapfunctions.sh
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  fsnap-list.sh
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  fsnap-restore.sh
+-rwxr-xr-x. 1 tsminst1 tsmsrvrs  fsnap-verify.sh
 -rwxr-xr-x. 1 tsminst1 tsmsrvrs  fsnap-volstate.sh
 -rwxr-xr-x. 1 root     root      fsnap-wrapper.sh
 ```
@@ -337,9 +357,9 @@ In this example the `fsnap-scripts` were copied to directory `/usr/local/bin` an
 **Do not copy the files to the Storage Protect instance user home directory, because this directory will be overwritten upon restore.**
 
 
-### Adjust configuration files
+### Adjust configuration file
 
-The configuration file `fsnapconfig.json` describes essential parameters for each Storage Protect instance. Find below a desription of these parameters:
+The configuration file [fsnapconfig.json](fsnapconfig.template.json) describes essential parameters for each Storage Protect instance. Find below a desription of these parameters:
 
 | Parameter | Description | Required | Example |
 |-----------|-------------|---------|---------|
@@ -375,7 +395,7 @@ Not all parameters are required, some are optional and have default values when 
       "apiServerIP": "10.10.10.10",
       "apiServerPort": "7443",
       "apiCredential": "xxxxxxx", 
-      "autoRestore": true,
+      "autoRestore": false,
       "safeGuarded": true,
       "vgfsMapping": [
         {
@@ -417,7 +437,7 @@ When one Storage Protect instance uses multiple FlashSystems, then each FlashSys
       "apiServerIP": "10.10.10.10",
       "apiServerPort": "7443",
       "apiCredential": "xxxxxxx", 
-      "autoRestore": true,
+      "autoRestore": false,
       "safeGuarded": true, 
       "vgfsMapping": [
         {
@@ -436,7 +456,7 @@ When one Storage Protect instance uses multiple FlashSystems, then each FlashSys
       "apiServerIP": "10.10.10.11",
       "apiServerPort": "7443",
       "apiCredential": "xxxxxxx", 
-      "autoRestore": true,
+      "autoRestore": false,
       "safeGuarded": true, 
       "vgfsMapping": [
         {
@@ -450,6 +470,8 @@ When one Storage Protect instance uses multiple FlashSystems, then each FlashSys
 ```
 
 The parameters `instName`, `dbName`, `serverInstDir`, `sudoCommand` and `autoRestore` must be set identical for all json objects that describe the configuration for one Storage Protect instance. 
+
+When not done already, then copy the configuration file template `fsnapconfig.template.json` to `fsnapconfig.json` and adjust the configuration file as described above.
 
 
 #### Providing apiCredential as environment variable
@@ -473,6 +495,16 @@ If the API credentials are provided as environment variable `apiCredential_Arr`,
 ### Test scripts
 
 To test scripts change to the instance user (for example `tsminst1`) and test the scripts:
+
+Verify the environment and configuration:
+
+```
+# su - tsminst1
+$ fsnap-verify.sh
+```
+
+Ensure that `fsnap-verify.sh` does not report errors. If errors are reported, then the console output has further guidance how to resolve this. Once `fsnap-verify.sh` does not report any errors, other `fsnap` scripts can be tested:
+
 
 ```
 # su - tsminst1
@@ -643,9 +675,37 @@ Test and monitor the client schedules. The `fsnap-wrapper.sh` scripts stores log
 
 ## Workflows and scripts
 
-This section describes the workflows and scripts implementing these workflows. All scripts require a valid configuration file `fsnapconfig.json`, see section [Adjust configuration files](#Adjust-configuration-files) for more details. 
+This section describes the workflows and scripts implementing these workflows. All scripts require a valid configuration file `fsnapconfig.json`, see section [Adjust configuration file](#Adjust-configuration-file) for more details. 
 
 The recommended location of the configuration file `fsnapconfig.json` is in `/usr/local/bin`. The scripts and configuration file can be in any directory accessible by the Storage Protect instance users.
+
+
+### Configuration verification
+
+Use the [fsnap-verify.sh](fsnap-verify.sh) script to verify the configuration and the environment. This script performs the following checks:
+
+- check command line parameter
+- check if the globale function file `fsnapfunctions.sh` exists
+- check if the operating system is supported (Linux or AIX)
+- verify if the required tools are installed (see section [Operating system specific tools](#Operating-system-specific-tools))
+- parse and check parameters for the instance user in the configuration file `fsnapconfig.json`
+- check if the instance user is configured on this server
+- check if the Storage Protect for the instance user is running
+- verify the sudo configuration (see section [Adjust sudo-configuration](#adjust-sudo-configuration))
+- check if the file system defined in the configuration file exist in the cluster
+- check if volume groups are configured on the FlashSystem
+- print the configuration parameters
+
+
+**Syntax:** 
+
+```
+fsnap-verify.sh [-i instance-user-name | --help]
+ -i instance-user-name:  Name of the instance (user) for which the snapshots are listed (optional, default is user running this command).
+ -h | --help:            Show this help message (optional).
+```
+
+Verify the console output and ensure that there are no errors before using the `fsnap` scripts.
 
 
 ### Create safeguarded copy
@@ -674,7 +734,7 @@ The `fsnap-create.sh` script requires the configuration file `fsnapconfig.json` 
   -h | --help:             Print the usage. (optional)
 ```
 
-This script creates SGC for all relevant volume groups defined in parameter `vgfsMapping` in the configuration file (see section [Adjust configuration files](#Adjust-configuration-files)). The name of the SGC created at a given point in time is composed from the `snapPrefix` parameter and the current time stamp. The retention time configured in parameter `snapRetention` is applied for all SGC. By default, all snapshots are safeguarded.
+This script creates SGC for all relevant volume groups defined in parameter `vgfsMapping` in the configuration file (see section [Adjust configuration file](#Adjust-configuration-file)). The name of the SGC created at a given point in time is composed from the `snapPrefix` parameter and the current time stamp. The retention time configured in parameter `snapRetention` is applied for all SGC. By default, all snapshots are safeguarded.
 
 If configuration parameter `safeGuarded` is set to false, then the snapshot is not safeguarded. This can be used for testing. If the parameter `safeGuarded` is not set, then the default value is `true`.
 
@@ -690,7 +750,7 @@ The script writes runtime information to stderr in structured log format (see se
 Safeguarded copies are restored using the script [fsnap-restore.sh](fsnap-restore.sh). This script must be run in the environmental context of the instance user, because it requires interactions with the Storage Protect database. However, the instance user cannot be in its instance home directory, if this directory has to be restored. This means, **the instance user must change to another directory (e.g. /tmp) prior to starting the script.**
 
 
-The restoration of SGC can be conducted automated or manual. This can be controlled with configuration parameter `autoRestore` defined in the configuration file `fsnapconfig.json` (see section [Adjust configuration files](#Adjust-configuration-files)). 
+The restoration of SGC can be conducted automated or manual. This can be controlled with configuration parameter `autoRestore` defined in the configuration file `fsnapconfig.json` (see section [Adjust configuration file](#Adjust-configuration-file)). 
 
 Parameter `autoRestore: true` means that the restore runs automated without any interaction on the console. The automated restore runs in three phases:
 
@@ -862,7 +922,7 @@ Syntax: fsnap-fscap.sh [-i instance-user-name]
 ```
 
 
-The `fsnap-fscap.sh` script uses the mapping of volume group to file systems provided with configuration parameter `vgfsMapping` (see section [Adjust configuration files](#Adjust-configuration-files)). Here is an example for the file system capacity statistics provided by `fsnap-fscap.sh` with two volume groups configured (`isp_inst01_db` and `isp_inst01_stg`) in the `vgfsMapping` section of the configuration file: 
+The `fsnap-fscap.sh` script uses the mapping of volume group to file systems provided with configuration parameter `vgfsMapping` (see section [Adjust configuration file](#Adjust-configuration-file)). Here is an example for the file system capacity statistics provided by `fsnap-fscap.sh` with two volume groups configured (`isp_inst01_db` and `isp_inst01_stg`) in the `vgfsMapping` section of the configuration file: 
 
 
 ```
