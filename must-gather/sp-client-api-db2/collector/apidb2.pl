@@ -132,7 +132,6 @@ if ($os !~ /MSWin32/i) {
 print $errfh "\n=== Section 2: API Log Files ===\n" if $verbose;
 
 # 2.1 Collect dsierror.log
-# 2.1 Collect dsierror.log
 my $dsierror_path = "$base_path/dsierror.log";
 
 if ($ENV{DSMI_LOG} && -e "$ENV{DSMI_LOG}/dsierror.log") {
@@ -501,4 +500,4 @@ if ($success_count == $total) {
 # Exit code mapping for framework (0=Success, 1=failure, 2=Partial)
 exit($module_status eq "Success" ? 0 : $module_status eq "Partial" ? 2 : 1);
 
-# Made with Bob
+

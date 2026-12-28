@@ -33,14 +33,15 @@ if (!$help) {
 # ----------------------------------
 # Verify product installation
 # ----------------------------------
-my $base_path = env::get_ba_base_path();
-
 my $api_path = env::get_api_base_path();
 unless ($api_path) {
     die "Product '$product' is not installed on this machine.\n";
 }
 
 my $os = env::_os();
+
+# BA client is optional on DB2 hosts; BA-dependent modules run only if it is installed
+my $ba_base_path = env::get_ba_base_path();
 
 # ----------------------------------
 # Module List
@@ -52,21 +53,31 @@ my @requested_modules = $modules ? split /,/, $modules : qw(system network confi
 my %seen;
 my @selected_modules = grep { !$seen{$_}++ } (@default_modules, @requested_modules);
 
+# Skip modules that need the BA client (dsmc, BA logs) when BA is not installed
+unless ($ba_base_path) {
+    @selected_modules = grep {
+        $_ ne 'config' &&
+        $_ ne 'logs' &&
+        $_ ne 'performance' &&
+        $_ ne 'server'
+    } @selected_modules;
+}
+
 print "\n############## Starting Collection of $product diagnostic information ##############\n\n";
 print "Modules to be collected (" . scalar(@selected_modules) . "): @selected_modules\n\n" if $verbose;
 
 # ----------------------------------
 # Detect Server Address and TCP Port
 # ----------------------------------
-my $opt_file = $optfile ? $optfile : "$base_path/dsm.opt";
+my $opt_file = $optfile ? $optfile : "$api_path/dsm.opt";
 my $server_ip;
 my $port;
 
 if (grep { $_ eq "network" } @selected_modules) {
-    $server_ip = utils::get_server_address($opt_file, $base_path, $os);
+    $server_ip = utils::get_server_address($opt_file, $api_path, $os);
 }
 
-$port = utils::get_tcp_port($opt_file, $base_path, $os);
+$port = utils::get_tcp_port($opt_file, $api_path, $os);
 # ----------------------------------
 # Run Modules
 # ----------------------------------
@@ -163,16 +174,6 @@ print "-----------------------------\n";
 my $index = 1;
 foreach my $module (sort { lc($a) cmp lc($b) } @selected_modules) {
     my $status = $module_status{$module} // "Not collected";
-
-    #Check for special core status marker
-    if ($module eq "core") {
-        my $marker = "$output_dir/core/core_status.txt";
-        if (-e $marker) {
-            open my $fh, '<', $marker;
-            chomp($status = <$fh>);
-            close $fh;
-        }
-    }
 
     printf " %d. %-15s : %s\n", $index++, $module, $status;
 }
