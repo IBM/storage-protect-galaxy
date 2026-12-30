@@ -152,17 +152,58 @@ sub get_sp_instance_info {
 
     # --------------- Linux / AIX ------------------------
     if ($os =~ /linux/i || $os =~ /aix/i) {
+
         my $db2ilist = "/opt/tivoli/tsm/db2/instance/db2ilist";
+
         if (-x $db2ilist) {
+
             my @instances = `$db2ilist 2>/dev/null`;
             chomp @instances;
+
             foreach my $inst (@instances) {
-                # Lookup home dir of instance user
-                my ($user, $home) = (getpwnam($inst))[0,7];
-                return { instance => $inst, directory => $home } if $home && -d $home;
+
+                next unless $inst;
+
+                # Run DB2 command as the instance user
+            my $db2_output = `su - $inst -c 'db2 list db directory' 2>&1`;
+
+            my $local_db_dir;
+            my $entry_type;
+            my $current_local_dir;
+
+            foreach my $line (split /\n/, $db2_output) {
+
+                if ($line =~ /^\s*Local database directory\s*=\s*(.+?)\s*$/i) {
+                    $current_local_dir = $1;
+                }
+
+                if ($line =~ /^\s*Directory entry type\s*=\s*(\S+)/i) {
+
+                    $entry_type = $1;
+
+                    if ($entry_type =~ /^(?:Home|Indirect)$/i) {
+                        $local_db_dir = $current_local_dir;
+                        last;
+                    }
+
+                    # Ignore Remote database entry
+                    $current_local_dir = undef;
+                }
+            }
+
+            if ($local_db_dir && -d $local_db_dir) {
+
+                return {
+                    instance  => $inst,
+                    directory => $local_db_dir
+                };
+            }
             }
         }
     }
+
+
+
 
     # --------------- Windows ----------------------------
     elsif ($os =~ /MSWin32/i) {

@@ -4,6 +4,7 @@ use warnings;
 use Getopt::Long;
 use FindBin;
 use File::Path qw(make_path);
+use File::Temp qw(tempfile);
 use File::Copy qw(copy);
 use lib "$FindBin::Bin/../../common/modules";
 use env;
@@ -24,11 +25,89 @@ die "Error: --output-dir is required\n" unless $output_dir;
 # SECURITY: Get credentials from ENVIRONMENT only
 my $adminid  = $ENV{MUSTGATHER_ADMINID}  || '';
 my $password = $ENV{MUSTGATHER_PASSWORD} || ''; 
+
+die "Error: Administrator credentials are missing\n"
+    unless length($adminid) && length($password);
+
+die "Error: Credentials must not contain newline characters\n"
+    if $adminid =~ /[\r\n]/ || $password =~ /[\r\n]/;
 # -----------------------------
 # Prepare output directory
 # -----------------------------
 $output_dir = "$output_dir/tiering";
 make_path($output_dir) unless -d $output_dir;
+
+# -----------------------------
+# Create temporary credentials file
+# -----------------------------
+my $credentials_file;
+
+# Automatically delete credentials file when script exits
+END {
+    if (defined $credentials_file && -e $credentials_file) {
+        unlink($credentials_file)
+            or warn "WARNING: Unable to delete credentials file: $!";
+    }
+}
+
+sub create_credentials_file {
+    my ($directory, $adminid, $password) = @_;
+
+    my ($fh, $filename) = tempfile(
+        'mustgather_credentials_XXXXXX',
+        DIR    => $directory,
+        UNLINK => 0
+    );
+
+    # Restrict file permissions
+    if ($^O =~ /MSWin32/i) {
+        my $username = $ENV{USERNAME};
+        my $domain   = $ENV{USERDOMAIN};
+
+        die "Unable to determine Windows username\n"
+            unless defined $username && length $username;
+
+        my $principal = defined $domain && length $domain
+            ? "$domain\\$username"
+            : $username;
+
+        # Suppress icacls output using cmd.exe redirection
+        my $icacls_cmd = qq{icacls "$filename" /inheritance:r /grant:r "$principal:(F)" >NUL 2>&1};
+
+        my $status = system('cmd.exe', '/c', $icacls_cmd);
+
+        die "Unable to restrict credentials file permissions\n"
+            if $status != 0;
+
+    } else {
+        chmod(0600, $filename)
+            or die "Unable to restrict credentials file permissions: $!";
+    }
+
+    # Credentials file format:
+    # First line: Administrator ID
+    # Second line: Password
+    print {$fh} "$adminid\n$password\n"
+        or die "Unable to write credentials file: $!";
+
+    close($fh)
+        or die "Unable to close credentials file: $!";
+
+    return $filename;
+}
+
+$credentials_file = create_credentials_file(
+    $output_dir,
+    $adminid,
+    $password
+);
+
+# Clear credentials from variables and environment
+undef $adminid;
+undef $password;
+
+delete $ENV{MUSTGATHER_ADMINID};
+delete $ENV{MUSTGATHER_PASSWORD};
 
 # -----------------------------
 # Error log
@@ -73,6 +152,9 @@ if ($options) {
 # -----------------------------
 my $quoted_dsm = $dsmadmc =~ / / ? qq{"$dsmadmc"} : $dsmadmc;
 my $quoted_opt = $opt_file =~ / / ? qq{"$opt_file"} : $opt_file;
+my $quoted_credentials = $credentials_file =~ / /
+    ? qq{"$credentials_file"}
+    : $credentials_file;
 
 # -----------------------------
 # Function to run a command safely
@@ -267,7 +349,7 @@ collect_db2_diag($output_dir);
 # -----------------------------
 my %tiering_files;
 my $rule_file = "$output_dir/stgrules.txt";
-my $cmd_rules = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "q stgrule f=d"};
+my $cmd_rules = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "q stgrule f=d"};
 run_cmd($cmd_rules, $rule_file);
 $tiering_files{"stgrules.txt"} = (-s $rule_file) ? "Success" : "Failed";
 
@@ -275,7 +357,7 @@ $tiering_files{"stgrules.txt"} = (-s $rule_file) ? "Success" : "Failed";
 # Get Rule Names & collect Subrules
 # -----------------------------
 my $rule_name_file = "$output_dir/stgrule_names.txt";
-my $cmd_list_rules = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "select RULENAME from stgrules"};
+my $cmd_list_rules = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "select RULENAME from stgrules"};
 run_cmd($cmd_list_rules, $rule_name_file);
 
 open(my $rfh, '<', $rule_name_file) or die "Cannot open $rule_name_file: $!";
@@ -305,7 +387,7 @@ close($rfh);
 
 foreach my $rulename (@rulenames) {
     my $file = "$output_dir/subrule_$rulename.txt";
-    my $cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "q subrule $rulename f=d"};
+    my $cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "q subrule $rulename f=d"};
     run_cmd($cmd, $file);
     $tiering_files{"subrule_$rulename.txt"} = (-s $file) ? "Success" : "Failed";
 }
@@ -314,7 +396,7 @@ foreach my $rulename (@rulenames) {
 # Dynamic Queries (Per Storage Pool)
 # -----------------------------
 my $stglist_file = "$output_dir/stgpool_list.txt";
-my $select_cmd = qq{$quoted_dsm -id=$adminid -password=$password -dataonly=yes -optfile=$quoted_opt "select STGPOOL_NAME, STG_TYPE from STGPOOLS"};
+my $select_cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -dataonly=yes -optfile=$quoted_opt "select STGPOOL_NAME, STG_TYPE from STGPOOLS"};
 run_cmd($select_cmd, $stglist_file);
 
 open(my $sfh, '<', $stglist_file) or die "Cannot open $stglist_file: $!";
@@ -352,7 +434,7 @@ foreach my $pool (@stgpools) {
     if ($type eq 'CLOUD' || $type eq 'DIRECTORY') {
         my $outfile = "$output_dir/damaged_$name.txt";
         my $query   = qq{q damaged $name};
-        my $cmd     = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "$query"};
+        my $cmd     = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "$query"};
         run_cmd($cmd, $outfile);
     }
 
@@ -363,7 +445,7 @@ foreach my $pool (@stgpools) {
 # -----------------------------
 
 my $conn_file = "$output_dir/connection.txt";
-my $cmd_conn = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "q connection f=d"};
+my $cmd_conn = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "q connection f=d"};
 run_cmd($cmd_conn, $conn_file);
 $tiering_files{"connection.txt"} = (-s $conn_file) ? "Success" : "Failed";
 
