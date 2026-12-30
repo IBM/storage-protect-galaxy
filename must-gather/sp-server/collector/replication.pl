@@ -4,6 +4,7 @@ use warnings;
 use Getopt::Long;
 use FindBin;
 use File::Path qw(make_path);
+use File::Temp qw(tempfile);
 use File::Copy qw(copy);
 use lib "$FindBin::Bin/../../common/modules";
 use env;
@@ -24,11 +25,89 @@ die "Error: --output-dir is required\n" unless $output_dir;
 # SECURITY: Get credentials from ENVIRONMENT only
 my $adminid  = $ENV{MUSTGATHER_ADMINID}  || '';
 my $password = $ENV{MUSTGATHER_PASSWORD} || '';
+
+die "Error: Administrator credentials are missing\n"
+    unless length($adminid) && length($password);
+
+die "Error: Credentials must not contain newline characters\n"
+    if $adminid =~ /[\r\n]/ || $password =~ /[\r\n]/;
 # -----------------------------
 # Prepare output directory
 # -----------------------------
 $output_dir = "$output_dir/replication";
 make_path($output_dir) unless -d $output_dir;
+
+# -----------------------------
+# Create temporary credentials file
+# -----------------------------
+my $credentials_file;
+
+# Automatically delete credentials file when script exits
+END {
+    if (defined $credentials_file && -e $credentials_file) {
+        unlink($credentials_file)
+            or warn "WARNING: Unable to delete credentials file: $!";
+    }
+}
+
+sub create_credentials_file {
+    my ($directory, $adminid, $password) = @_;
+
+    my ($fh, $filename) = tempfile(
+        'mustgather_credentials_XXXXXX',
+        DIR    => $directory,
+        UNLINK => 0
+    );
+
+    # Restrict file permissions
+    if ($^O =~ /MSWin32/i) {
+        my $username = $ENV{USERNAME};
+        my $domain   = $ENV{USERDOMAIN};
+
+        die "Unable to determine Windows username\n"
+            unless defined $username && length $username;
+
+        my $principal = defined $domain && length $domain
+            ? "$domain\\$username"
+            : $username;
+
+        # Suppress icacls output using cmd.exe redirection
+        my $icacls_cmd = qq{icacls "$filename" /inheritance:r /grant:r "$principal:(F)" >NUL 2>&1};
+
+        my $status = system('cmd.exe', '/c', $icacls_cmd);
+
+        die "Unable to restrict credentials file permissions\n"
+            if $status != 0;
+
+    } else {
+        chmod(0600, $filename)
+            or die "Unable to restrict credentials file permissions: $!";
+    }
+
+    # Credentials file format:
+    # First line: Administrator ID
+    # Second line: Password
+    print {$fh} "$adminid\n$password\n"
+        or die "Unable to write credentials file: $!";
+
+    close($fh)
+        or die "Unable to close credentials file: $!";
+
+    return $filename;
+}
+
+$credentials_file = create_credentials_file(
+    $output_dir,
+    $adminid,
+    $password
+);
+
+# Clear credentials from variables and environment
+undef $adminid;
+undef $password;
+
+delete $ENV{MUSTGATHER_ADMINID};
+delete $ENV{MUSTGATHER_PASSWORD};
 
 # -----------------------------
 # Error log
@@ -73,6 +152,9 @@ if ($optfile) {
 # -----------------------------
 my $quoted_dsm = $dsmadmc =~ / / ? qq{"$dsmadmc"} : $dsmadmc;
 my $quoted_opt = $opt_file =~ / / ? qq{"$opt_file"} : $opt_file;
+my $quoted_credentials = $credentials_file =~ / /
+    ? qq{"$credentials_file"}
+    : $credentials_file;
 
 # -----------------------------
 # Function to run a command safely
@@ -99,7 +181,7 @@ sub run_cmd {
 # Get all nodes with replication enabled
 # -----------------------------
 my $nodes_file = "$output_dir/nodes_raw.txt";
-my $node_query = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "SELECT NODE_NAME FROM NODES WHERE REPL_STATE='ENABLED'"};
+my $node_query = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "SELECT NODE_NAME FROM NODES WHERE REPL_STATE='ENABLED'"};
 run_cmd($node_query, $nodes_file);
 
 open(my $nf, '<', $nodes_file) or die "Cannot open $nodes_file: $!";
@@ -133,7 +215,7 @@ my @nodes = sort keys %nodes_hash;
 # Get target replication server (second server preferred)
 # -----------------------------
 my $repl_file = "$output_dir/replserver_raw.txt";
-my $repl_cmd  = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "QUERY REPLSERVER FORMAT=DETAILLIST"};
+my $repl_cmd  = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "QUERY REPLSERVER FORMAT=DETAILLIST"};
 run_cmd($repl_cmd, $repl_file);
 
 open(my $rf2, '<', $repl_file) or die "Cannot open $repl_file: $!";
@@ -186,12 +268,12 @@ my %server_queries = (
 );
 
 run_cmd(
-    qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "query occupancy"},
+    qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "query occupancy"},
     "$output_dir/qocc.csv"
 );
 
 run_cmd(
-    qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "query auditoccupancy"},
+    qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "query auditoccupancy"},
     "$output_dir/qauditocc.csv"
 );
 
@@ -202,7 +284,7 @@ my $qrepl="$output_dir/qrepl";
 make_path($qrepl) unless -d $qrepl;
 foreach my $node (@nodes) {
     my $outfile = "$qrepl/replication_$node.txt";
-    my $cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "QUERY REPLICATION $node"};
+    my $cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "QUERY REPLICATION $node"};
     run_cmd($cmd, $outfile);
 }
 
@@ -210,7 +292,7 @@ foreach my $node (@nodes) {
 # Run VALIDATE REPLPOLICY for target server
 # -----------------------------
 my $validate_file = "$output_dir/validate_replpolicy.txt";
-my $validate_cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "VALIDATE REPLPOLICY $target_server"};
+my $validate_cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "VALIDATE REPLPOLICY $target_server"};
 run_cmd($validate_cmd, $validate_file);
 
 # -----------------------------
@@ -219,7 +301,7 @@ run_cmd($validate_cmd, $validate_file);
 foreach my $file (sort keys %server_queries) {
     my $query = $server_queries{$file};
     my $outfile = "$output_dir/$file";
-    my $cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "$query"};
+    my $cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "$query"};
     run_cmd($cmd, $outfile);
 }
 # =========================================================
@@ -227,7 +309,7 @@ foreach my $file (sort keys %server_queries) {
 # =========================================================
 my $stglist_file = "$output_dir/stgpool_list.txt";
 run_cmd(
-    qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "select STGPOOL_NAME, STG_TYPE from STGPOOLS"},
+    qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "select STGPOOL_NAME, STG_TYPE from STGPOOLS"},
     $stglist_file
 );
 make_path("$output_dir/container") unless -d "$output_dir/container";
@@ -249,7 +331,7 @@ while (<$sfh>) {
 
     foreach my $file (sort keys %container_queries) {
         run_cmd(
-            qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "$container_queries{$file}"},
+            qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "$container_queries{$file}"},
             "$output_dir/container/$file"
         );
     }

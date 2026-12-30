@@ -4,6 +4,7 @@ use warnings;
 use Getopt::Long;
 use FindBin;
 use File::Path qw(make_path);
+use File::Temp qw(tempfile);
 use lib "$FindBin::Bin/../modules";
 use env;
 use utils;
@@ -56,6 +57,84 @@ unless ($password) {
     $failure_reason = "Missing Password";
 }
 
+if ($adminid =~ /[\r\n]/ || $password =~ /[\r\n]/) {
+    print $errfh "Credentials must not contain newline characters\n";
+    $server_failed = 1;
+    $failure_reason = "Invalid credentials";
+}
+
+# -----------------------------
+my $credentials_file;
+
+# Automatically delete credentials file when script exits
+END {
+    if (defined $credentials_file && -e $credentials_file) {
+        unlink($credentials_file)
+            or warn "WARNING: Unable to delete credentials file: $!";
+    }
+}
+
+sub create_credentials_file {
+    my ($directory, $adminid, $password) = @_;
+
+    my ($fh, $filename) = tempfile(
+        'mustgather_credentials_XXXXXX',
+        DIR    => $directory,
+        UNLINK => 0
+    );
+
+    # Restrict file permissions
+    if ($^O =~ /MSWin32/i) {
+        my $username = $ENV{USERNAME};
+        my $domain   = $ENV{USERDOMAIN};
+
+        die "Unable to determine Windows username\n"
+            unless defined $username && length $username;
+
+        my $principal = defined $domain && length $domain
+            ? "$domain\\$username"
+            : $username;
+
+        # Suppress icacls output using cmd.exe redirection
+        my $icacls_cmd = qq{icacls "$filename" /inheritance:r /grant:r "$principal:(F)" >NUL 2>&1};
+
+        my $status = system('cmd.exe', '/c', $icacls_cmd);
+
+        die "Unable to restrict credentials file permissions\n"
+            if $status != 0;
+
+    } else {
+        chmod(0600, $filename)
+            or die "Unable to restrict credentials file permissions: $!";
+    }
+
+    # Credentials file format:
+    # First line: Administrator ID
+    # Second line: Password
+    print {$fh} "$adminid\n$password\n"
+        or die "Unable to write credentials file: $!";
+
+    close($fh)
+        or die "Unable to close credentials file: $!";
+
+    return $filename;
+}
+
+unless ($server_failed) {
+    $credentials_file = create_credentials_file(
+        $output_dir,
+        $adminid,
+        $password
+    );
+
+    # Clear credentials from variables and environment
+    undef $adminid;
+    undef $password;
+
+    delete $ENV{MUSTGATHER_ADMINID};
+    delete $ENV{MUSTGATHER_PASSWORD};
+}
+
 # -----------------------------
 # Detect BA base path
 # -----------------------------
@@ -95,6 +174,9 @@ unless ($dsmadmc && -e $dsmadmc) {
 
 my $quoted_dsm = $dsmadmc =~ / / ? qq{"$dsmadmc"} : $dsmadmc;
 my $quoted_opt = $opt_file =~ / / ? qq{"$opt_file"} : $opt_file;
+my $quoted_credentials = defined $credentials_file && $credentials_file =~ / /
+    ? qq{"$credentials_file"}
+    : $credentials_file;
 
 # -----------------------------
 # Safe command runner (mask password)
@@ -122,7 +204,7 @@ sub run_cmd {
 unless ($server_failed) {
 
     my $connect_file = "$output_dir/connect_test.txt";
-    my $connect_cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "q status"};
+    my $connect_cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "q status"};
 
     my $status = run_cmd($connect_cmd, $connect_file);
 
@@ -161,12 +243,12 @@ unless ($server_failed) {
     foreach my $file (sort keys %server_queries) {
         my $query = $server_queries{$file};
         my $outfile = "$output_dir/$file";
-        my $cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "$query"};
+        my $cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "$query"};
         run_cmd($cmd, $outfile);
     }
 
     my $actoutfile = "$output_dir/actlog.txt";
-    my $act_cmd = qq{$quoted_dsm -comma -id=$adminid -password=$password -optfile=$quoted_opt "query actlog begindate=today-7"};
+    my $act_cmd = qq{$quoted_dsm -comma -credentialsfile=$quoted_credentials -optfile=$quoted_opt "query actlog begindate=today-7"};
     run_cmd($act_cmd, $actoutfile);
 }
 

@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use File::Path qw(make_path);
+use File::Temp qw(tempfile);
 use File::Copy qw(copy);
 use FindBin;
 use lib "$FindBin::Bin/../../common/modules";
@@ -23,11 +24,89 @@ die "Error: --output-dir is required\n" unless $output_dir;
 # SECURITY: Get credentials from ENVIRONMENT only
 my $adminid  = $ENV{MUSTGATHER_ADMINID}  || '';
 my $password = $ENV{MUSTGATHER_PASSWORD} || ''; 
+
+die "Error: Administrator credentials are missing\n"
+    unless length($adminid) && length($password);
+
+die "Error: Credentials must not contain newline characters\n"
+    if $adminid =~ /[\r\n]/ || $password =~ /[\r\n]/;
 # -----------------------------
 # Prepare output directory
 # -----------------------------
 $output_dir = "$output_dir/oc";
 make_path($output_dir) unless -d $output_dir;
+
+# -----------------------------
+# Create temporary credentials file
+# -----------------------------
+my $credentials_file;
+
+# Automatically delete credentials file when script exits
+END {
+    if (defined $credentials_file && -e $credentials_file) {
+        unlink($credentials_file)
+            or warn "WARNING: Unable to delete credentials file: $!";
+    }
+}
+
+sub create_credentials_file {
+    my ($directory, $adminid, $password) = @_;
+
+    my ($fh, $filename) = tempfile(
+        'mustgather_credentials_XXXXXX',
+        DIR    => $directory,
+        UNLINK => 0
+    );
+
+    # Restrict file permissions
+    if ($^O =~ /MSWin32/i) {
+        my $username = $ENV{USERNAME};
+        my $domain   = $ENV{USERDOMAIN};
+
+        die "Unable to determine Windows username\n"
+            unless defined $username && length $username;
+
+        my $principal = defined $domain && length $domain
+            ? "$domain\\$username"
+            : $username;
+
+        # Suppress icacls output using cmd.exe redirection
+        my $icacls_cmd = qq{icacls "$filename" /inheritance:r /grant:r "$principal:(F)" >NUL 2>&1};
+
+        my $status = system('cmd.exe', '/c', $icacls_cmd);
+
+        die "Unable to restrict credentials file permissions\n"
+            if $status != 0;
+
+    } else {
+        chmod(0600, $filename)
+            or die "Unable to restrict credentials file permissions: $!";
+    }
+
+    # Credentials file format:
+    # First line: Administrator ID
+    # Second line: Password
+    print {$fh} "$adminid\n$password\n"
+        or die "Unable to write credentials file: $!";
+
+    close($fh)
+        or die "Unable to close credentials file: $!";
+
+    return $filename;
+}
+
+$credentials_file = create_credentials_file(
+    $output_dir,
+    $adminid,
+    $password
+);
+
+# Clear credentials from variables and environment
+undef $adminid;
+undef $password;
+
+delete $ENV{MUSTGATHER_ADMINID};
+delete $ENV{MUSTGATHER_PASSWORD};
 
 # -----------------------------
 # Error log
@@ -92,6 +171,9 @@ unless ($dsmadmc && -e $dsmadmc) {
 my $opt_file = $options ? $options : "$base_path/dsm.opt";
 my $quoted_dsm = $dsmadmc =~ / / ? qq{"$dsmadmc"} : $dsmadmc;
 my $quoted_opt = $opt_file =~ / / ? qq{"$opt_file"} : $opt_file;
+my $quoted_credentials = $credentials_file =~ / /
+    ? qq{"$credentials_file"}
+    : $credentials_file;
 
 # -----------------------------
 # Command runner
@@ -117,7 +199,7 @@ my %sp_queries = (
 my %collected;
 
 foreach my $file (sort keys %sp_queries) {
-    my $cmd = qq{$quoted_dsm -id=$adminid -password=$password -optfile=$quoted_opt "$sp_queries{$file}"};
+    my $cmd = qq{$quoted_dsm -credentialsfile=$quoted_credentials -optfile=$quoted_opt "$sp_queries{$file}"};
     my $rc  = run_cmd($cmd, "$output_dir/$file");
     $collected{$file} = ($rc == 0) ? "Success" : "Failed";
 }
