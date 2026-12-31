@@ -12,7 +12,7 @@ use File::Spec;
 # Parameters
 # ----------------------------------
 # Command-line optfile for must-gather execution
-my ($product, $output_dir, $time, $optfile, $modules, $no_compress, $verbose, $help, $adminid, $caseno);
+my ($product, $output_dir, $time, $optfile, $modules, $no_compress, $verbose, $help, $adminid, $caseno, $log_dir, $app_user);
 
 GetOptions(
     "product|p=s"     => \$product,      # Product name to collect
@@ -24,6 +24,8 @@ GetOptions(
     "help|h"          => \$help,         # Show help
     "adminid|id=s"    => \$adminid,      # Server admin ID
     "caseno|c=s"      => \$caseno,       # IBM Support Case Number
+    "log-dir=s"       => \$log_dir,      # Extra log directory (sp-client-sql-linux)
+    "app-user=s"      => \$app_user,     # Application OS user (sp-client-sql-linux)
 ) or die("Error in command line arguments\n");
 
 my $password;
@@ -55,7 +57,8 @@ if ($help) {
         'sp-client-sap-hana'   => 1,
         'sp-client-sap-oracle' =>1,  
         'sp-client-sap-db2'   => 1,
-        'sp-client-hsm'   => 1, 
+        'sp-client-hsm'   => 1,
+        'sp-client-sql-linux' => 1,
     );
 
     unless (exists $valid_products{$product}) {
@@ -228,6 +231,7 @@ print "Starting must-gather for product: $product\n" if $verbose;
         'sp-client-sap-oracle'=> "$FindBin::Bin/sp-client-sap-oracle/mustgather.pl",
         'sp-client-sap-db2'=> "$FindBin::Bin/sp-client-sap-db2/mustgather.pl",
         'sp-client-hsm' => "$FindBin::Bin/sp-client-hsm/mustgather.pl",
+        'sp-client-sql-linux' => "$FindBin::Bin/sp-client-sql-linux/mustgather.pl",
         # Add more products as developed
     );
 
@@ -247,6 +251,8 @@ if (exists $product_scripts{$product}) {
     push @cmd, "--no-compress"        if $no_compress;
     push @cmd, "-v"                   if $verbose;
     push @cmd, ("--optfile", $optfile) if $optfile;
+    push @cmd, ("--log-dir", $log_dir) if $log_dir;
+    push @cmd, ("--app-user", $app_user) if $app_user;
     
 
 
@@ -280,7 +286,7 @@ sub print_usage {
 Usage: mustgather.pl --product <name> --output-dir <path> --caseno <case_number> --adminid <admin_id> [options]
 
 Mandatory:
-  --product, -p      Product name (sp-client-ba, sp-client-vmware, sp-client-sql, sp-server, sp-client-hyperv, sp-client-oracle, sp-client-exchange, sp-client-domino, sp-client-sap-hana , sp-client-sap-oracle, sp-client-sap-db2, sp-client-hsm)
+  --product, -p      Product name (sp-client-ba, sp-client-vmware, sp-client-sql, sp-server, sp-client-hyperv, sp-client-oracle, sp-client-exchange, sp-client-domino, sp-client-sap-hana , sp-client-sap-oracle, sp-client-sap-db2, sp-client-hsm, sp-client-sql-linux)
   --output-dir, -o   Target folder for collected data
   --caseno, -c       IBM Support Case Number (format: TS followed by 9 digits, e.g., TS020757841)
   --adminid, -id     Storage Protect server admin ID (password prompted securely)
@@ -289,6 +295,8 @@ Optional:
   --modules, -m      Comma-separated modules (default: all)
    \x1b[33mNote : For sp-client-ba, there is no need to provide the --module parameter; it collects all by default.\x1b[0m
   --optfile          Path to optfile file (default if not provided)
+  --log-dir          Extra log directory to search (sp-client-sql-linux only)
+  --app-user         OS user running DP4SQL, for id/groups output (sp-client-sql-linux only)
   --no-compress      Disable compression
   --verbose, -v      Verbose logging
   --help, -h         Show this help

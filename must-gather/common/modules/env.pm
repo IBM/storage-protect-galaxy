@@ -4,7 +4,7 @@ use warnings;
 use Exporter 'import';
 use File::Spec;
 
-our @EXPORT_OK = qw(_os get_ba_base_path get_server_address get_hyperv_base_path get_sql_base_path get_oracle_base_path get_sap_oracle_base_path get_api_base_path get_domino_base_path get_vmware_base_path get_exchange_base_path get_sap_db2_base_path get_hsm_base_path);
+our @EXPORT_OK = qw(_os get_ba_base_path get_server_address get_hyperv_base_path get_sql_base_path get_sql_linux_base_path get_oracle_base_path get_sap_oracle_base_path get_api_base_path get_domino_base_path get_vmware_base_path get_exchange_base_path get_sap_db2_base_path get_hsm_base_path);
 
 ###############################################################################
 # _os
@@ -576,6 +576,25 @@ sub get_sql_base_path {
         }
     return undef;
     }
+###############################################################################
+# get_sql_linux_base_path
+#
+# Purpose  : Determine Data Protection for SQL (DP4SQL) install directory on Linux.
+# Input    : None
+# Output   : Absolute path to the DP4SQL bin directory, or undef if not found.
+# Behavior : Linux only. Fixed default path; DP4SQL is considered installed when
+#            tdpsqlc or tdpsql.cfg exists in it.
+###############################################################################
+sub get_sql_linux_base_path {
+    return undef unless _os() =~ /linux/i;
+
+    my $path = "/opt/tivoli/tsm/client/sql/bin64";
+    return $path if -d $path && (-e "$path/tdpsqlc" || -e "$path/tdpsql.cfg");
+
+    return undef;
+}
+
+
 
     ###############################################################################
 # get_api_base_path
