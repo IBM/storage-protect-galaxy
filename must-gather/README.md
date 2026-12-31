@@ -16,6 +16,7 @@ The must-gather scripts are developed to collect diagnostic data across multiple
 | SP4VE – Hyper-V             | sp-client-hyperv            |
 | SP4DB – Oracle              | sp-client-oracle            |
 | SP4DB – SQL                 | sp-client-sql               |
+| SP4DB – SQL (Linux)         | sp-client-sql-linux         |
 | SP4Mail – Exchange          | sp-client-exchange          |
 | SP4Mail – Domino            | sp-client-domino            |
 | SP4ERP – SAP HANA           | sp-client-sap-hana      |
