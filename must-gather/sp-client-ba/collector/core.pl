@@ -3,11 +3,13 @@ use strict;
 use warnings;
 use Getopt::Long;
 use FindBin;
+use File::Basename qw(basename);
+use File::Copy qw(copy);
 use File::Find;
 use File::Path qw(make_path);
+use File::Spec;
 use lib "$FindBin::Bin/../../common/modules"; # include common modules
 use env;
-use utils;
 
 # ===============================================================
 # Script Name : core.pl
@@ -29,6 +31,7 @@ die "Error: --output-dir is required\n" unless $output_dir;
 # -----------------------------
 $output_dir = "$output_dir/core";
 make_path($output_dir) unless -d $output_dir;
+my $norm_output_dir = File::Spec->canonpath(File::Spec->rel2abs($output_dir));
 
 # -----------------------------
 # Setup
@@ -60,11 +63,22 @@ if ($os =~ /MSWin32/i) {
 # Search for dump files
 # -----------------------------
 my @found_files;
+my $search_failed = 0;
 eval {
     find(
         {
             wanted => sub {
-                my $file = $_;
+                my $current = File::Spec->canonpath(File::Spec->rel2abs($_));
+                my $is_output_dir = ($os =~ /MSWin32/i)
+                    ? (lc($current) eq lc($norm_output_dir))
+                    : ($current eq $norm_output_dir);
+                if ($is_output_dir) {
+                    $File::Find::prune = 1;
+                    return;
+                }
+                return if -l $_;
+                return unless -f $_;
+                my $file = basename($_);
                 foreach my $pattern (@patterns) {
                     if ($file =~ $pattern) {
                         push @found_files, $File::Find::name;
@@ -78,6 +92,7 @@ eval {
     );
 };
 if ($@) {
+    $search_failed = 1;
     print $errfh "Error during file search: $@\n";
 }
 
@@ -85,24 +100,36 @@ if ($@) {
 # Copy found dumps to output directory
 # -----------------------------
 if (@found_files) {
+    my %used_dest;
     foreach my $src (@found_files) {
-        my ($filename) = $src =~ /([^\/\\]+)$/;
-        my $dest = "$output_dir/$filename";
+        my $filename = basename($src);
+        my $dest_name = $filename;
+        my $n = 2;
+        while ($used_dest{ lc($dest_name) }) {
+            if ($filename =~ /^(.+)(\.[^.]+)$/) {
+                $dest_name = "${1}_${n}${2}";
+            } else {
+                $dest_name = "${filename}_${n}";
+            }
+            $n++;
+        }
+        $used_dest{ lc($dest_name) } = 1;
+        my $dest = File::Spec->catfile($output_dir, $dest_name);
 
         # Skip massive system dumps (>1 GB)
         my $size = -s $src;
         if ($size && $size > 1_000_000_000) {
             print $errfh "Skipping large dump ($size bytes): $src\n";
-            $collected_files{$filename} = "Skipped (Too Large)";
+            $collected_files{$src} = "Skipped (Too Large)";
             next;
         }
 
-        if (utils::copy_safe($src, $dest)) {
-            print "Collected: $filename\n" if $verbose;
-            $collected_files{$filename} = "Success";
+        if (copy($src, $dest)) {
+            print "Collected: $src -> $dest_name\n" if $verbose;
+            $collected_files{$src} = "Success";
         } else {
             print $errfh "Failed to copy $src: $!\n";
-            $collected_files{$filename} = "Failed";
+            $collected_files{$src} = "Failed";
         }
     }
 } else {
@@ -132,7 +159,9 @@ my $success_count = grep { $collected_files{$_} eq "Success" } keys %collected_f
 my $total = scalar keys %collected_files;
 my $exit_code;
 
-if ($total == 0) {
+if ($search_failed) {
+    $exit_code = ($success_count > 0) ? 2 : 1;
+} elsif ($total == 0) {
     $exit_code = 0; # No dumps is not a failure
 } elsif ($success_count == $total) {
     $exit_code = 0;
